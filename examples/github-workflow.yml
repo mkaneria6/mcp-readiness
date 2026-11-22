@@ -1,0 +1,38 @@
+# Copy to .github/workflows/mcp-readiness.yml in your MCP server's repository.
+# Starts the server inside the job, scans it, and posts findings to the
+# Security tab and the job summary.
+
+name: MCP readiness
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - run: npm ci && npm run build
+
+      # Start your server in the background (adjust the command and port).
+      - run: |
+          node dist/server.js &
+          npx --yes wait-on http://localhost:3000/mcp --timeout 30000 || true
+
+      - uses: YOUR-GITHUB-USER/mcp-readiness@v0
+        with:
+          url: http://localhost:3000/mcp
+          token: ${{ secrets.MCP_TEST_TOKEN }}   # remove if the server has no auth
+          active: "true"                          # safe here: it is your own server in CI
+          fail-on: high

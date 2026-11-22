@@ -1,0 +1,87 @@
+name: MCP Readiness Scan
+description: Scan an MCP server against the MCP 2026-07-28 spec, NSA MCP guidance and directory review criteria.
+author: mcp-readiness
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  url:
+    description: URL of a running Streamable HTTP MCP server (for example a staging deployment or a server started earlier in the job).
+    required: false
+  stdio:
+    description: Command that starts a stdio MCP server, for example "node dist/server.js".
+    required: false
+  repo:
+    description: Directory for static repository checks. Set to "" to skip.
+    required: false
+    default: "."
+  token:
+    description: Access token for a test account, if the server requires OAuth. Pass it from a secret.
+    required: false
+  active:
+    description: Run active tests (invalid tokens, untrusted Origin, malformed input). Only against servers you own.
+    required: false
+    default: "false"
+  fail-on:
+    description: Fail the job when a check fails at this severity or above (high, medium, low, info, none).
+    required: false
+    default: high
+  lock:
+    description: Tool-definition lockfile. Commit it so changes to tool definitions show up in review.
+    required: false
+    default: mcp-tools.lock.json
+  upload-sarif:
+    description: Upload findings to GitHub code scanning (needs security-events write permission).
+    required: false
+    default: "true"
+
+outputs:
+  exit-code:
+    description: 0 when nothing failed at or above fail-on, 1 otherwise.
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - id: scan
+      shell: bash
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_STDIO: ${{ inputs.stdio }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_ACTIVE: ${{ inputs.active }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_LOCK: ${{ inputs.lock }}
+      run: |
+        args=(scan)
+        [ -n "$INPUT_URL" ] && args+=("$INPUT_URL")
+        [ -n "$INPUT_STDIO" ] && args+=(--stdio "$INPUT_STDIO")
+        [ -n "$INPUT_REPO" ] && args+=(--repo "$INPUT_REPO")
+        [ -n "$INPUT_TOKEN" ] && args+=(--token "$INPUT_TOKEN")
+        [ "$INPUT_ACTIVE" = "true" ] && args+=(--active)
+        args+=(--lock "$INPUT_LOCK" --fail-on "$INPUT_FAIL_ON")
+        args+=(--report "sarif:mcpready.sarif" --report "markdown:$GITHUB_STEP_SUMMARY")
+        code=0
+        node "$GITHUB_ACTION_PATH/bin/mcpready.js" "${args[@]}" || code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+
+    - if: always() && inputs.upload-sarif == 'true' && hashFiles('mcpready.sarif') != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: mcpready.sarif
+        category: mcpready
+
+    - shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+      run: |
+        if [ "$CODE" != "0" ]; then
+          echo "mcpready found failures at or above the fail-on severity (exit $CODE)."
+          exit 1
+        fi

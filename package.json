@@ -1,0 +1,34 @@
+{
+  "name": "mcp-readiness",
+  "version": "0.1.0",
+  "description": "Scan an MCP server against the MCP 2026-07-28 spec, NSA MCP guidance and directory review criteria. Free, open source, zero dependencies.",
+  "type": "module",
+  "bin": {
+    "mcpready": "bin/mcpready.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo:good": "node fixtures/good-server.mjs",
+    "demo:bad": "node fixtures/bad-server.mjs"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "security",
+    "scanner",
+    "oauth",
+    "ai-agents",
+    "conformance"
+  ],
+  "license": "Apache-2.0"
+}

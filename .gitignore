@@ -1,0 +1,8 @@
+node_modules/
+*.sarif
+report.md
+*scan*.txt
+mcp-tools.lock.json
+.env
+.DS_Store
+LAUNCH-CHECKLIST.md
