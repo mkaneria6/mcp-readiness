@@ -30,5 +30,13 @@
     "ai-agents",
     "conformance"
   ],
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mkaneria6/mcp-readiness.git"
+  },
+  "homepage": "https://github.com/mkaneria6/mcp-readiness#readme",
+  "bugs": {
+    "url": "https://github.com/mkaneria6/mcp-readiness/issues"
+  }
 }

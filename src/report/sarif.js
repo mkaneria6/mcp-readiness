@@ -42,7 +42,7 @@ export function renderSarif(report, { anchorPath = 'mcp-tools.lock.json' } = {})
     $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
     version: '2.1.0',
     runs: [{
-      tool: { driver: { name: 'mcpready', version: VERSION, informationUri: 'https://www.npmjs.com/package/mcp-readiness', rules } },
+      tool: { driver: { name: 'mcpready', version: VERSION, informationUri: 'https://github.com/mkaneria6/mcp-readiness', rules } },
       results,
       invocations: [{ executionSuccessful: true, startTimeUtc: report.meta.startedAt, endTimeUtc: report.meta.finishedAt }],
     }],

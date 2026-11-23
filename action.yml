@@ -1,6 +1,6 @@
 name: MCP Readiness Scan
 description: Scan an MCP server against the MCP 2026-07-28 spec, NSA MCP guidance and directory review criteria.
-author: mcp-readiness
+author: mkaneria6
 branding:
   icon: shield
   color: blue

@@ -133,7 +133,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
   # ...start your server...
-  - uses: YOUR-GITHUB-USER/mcp-readiness@v0
+  - uses: mkaneria6/mcp-readiness@v0
     with:
       url: http://127.0.0.1:3000/mcp
       token: ${{ secrets.MCP_TEST_TOKEN }}

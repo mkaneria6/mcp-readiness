@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security problems in mcpready privately by email to **security@YOUR-DOMAIN** rather than opening a public issue.
+Please report security problems in mcpready privately through GitHub: open the repository's **Security** tab and click **Report a vulnerability**. Please don't open a public issue.
 
 You will get an acknowledgement within 2 business days and a status update within 7 days. Once a fix ships, we credit reporters who want credit.
 

@@ -30,7 +30,7 @@ jobs:
           node dist/server.js &
           npx --yes wait-on http://localhost:3000/mcp --timeout 30000 || true
 
-      - uses: YOUR-GITHUB-USER/mcp-readiness@v0
+      - uses: mkaneria6/mcp-readiness@v0
         with:
           url: http://localhost:3000/mcp
           token: ${{ secrets.MCP_TEST_TOKEN }}   # remove if the server has no auth
