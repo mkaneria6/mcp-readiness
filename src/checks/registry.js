@@ -115,6 +115,39 @@ export const CHECKS = [
     ref: REF.nsa, fix: 'Delete .env from the repository, add it to .gitignore and rotate anything it contained.' },
 ];
 
+const LOCAL_REF = {
+  cursorSecrets: 'https://cursor.com/docs/mcp#config-interpolation',
+  vscodeInputs: 'https://code.visualstudio.com/docs/copilot/reference/mcp-configuration',
+  inspectorCve: 'https://www.oligo.security/blog/critical-rce-vulnerability-in-anthropic-mcp-inspector-cve-2025-49596',
+  skills: 'https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-skill-supply-chain-attacks-20260624-csa/',
+};
+
+// Checks for `mcpready local` (the AI tools on this computer).
+CHECKS.push(
+  { id: 'MCP-C01', category: 'Configs', severity: 'high', title: 'No plaintext secrets in MCP configs',
+    ref: LOCAL_REF.cursorSecrets, fix: 'Replace the literal value with a reference your client expands (shown per finding) and rotate the exposed secret.' },
+  { id: 'MCP-C02', category: 'Configs', severity: 'high', title: 'No secrets in project configs committed to git',
+    ref: LOCAL_REF.vscodeInputs, fix: 'Rotate the secret now: it is in your git history. Then use a variable reference and keep the value out of the repository.' },
+  { id: 'MCP-C03', category: 'Configs', severity: 'high', title: 'Remote servers use HTTPS',
+    ref: REF.securityComms, fix: 'Change http:// to https:// for any server that is not on this computer.' },
+  { id: 'MCP-C04', category: 'Configs', severity: 'high', title: 'Server URLs avoid cloud-metadata and link-local addresses',
+    ref: REF.bestPractices, fix: 'Point servers at a named HTTPS host. Addresses like 169.254.169.254 can expose cloud credentials.' },
+  { id: 'MCP-C05', category: 'Configs', severity: 'high', title: 'No known-vulnerable or malicious MCP packages',
+    ref: 'https://osv.dev', fix: 'Upgrade to the fixed version shown, or remove the package and rotate anything it could reach.' },
+  { id: 'MCP-C06', category: 'Configs', severity: 'medium', title: 'Launched packages are pinned to a version',
+    ref: REF.nsa, fix: 'Pin an exact version (npx -y pkg@1.2.3, uvx pkg==1.2.3, image:tag or @sha256) so an update cannot change what runs.' },
+  { id: 'MCP-C07', category: 'Configs', severity: 'medium', title: 'Config files holding secrets are private to you',
+    ref: REF.nsa, fix: 'Run chmod 600 on the file so other accounts on this computer cannot read it.' },
+  { id: 'MCP-C08', category: 'Configs', severity: 'medium', title: 'Tool calls are not auto-approved',
+    ref: REF.bestPractices, fix: 'Remove trust: true / autoApprove / alwaysAllow so the client asks before a tool acts.' },
+  { id: 'MCP-N01', category: 'Listeners', severity: 'high', title: 'No MCP server is reachable from your network without login',
+    ref: LOCAL_REF.inspectorCve, fix: 'Bind local servers to 127.0.0.1, not 0.0.0.0, and require a token. Stop dev tools like MCP Inspector when not in use.' },
+  { id: 'MCP-K01', category: 'Skills', severity: 'high', title: 'Skills contain no hidden characters',
+    ref: LOCAL_REF.skills, fix: 'Remove the skill or the invisible characters; they can hide instructions from you but not from the model.' },
+  { id: 'MCP-K02', category: 'Skills', severity: 'high', title: 'Skills contain no hidden instructions or risky commands',
+    ref: LOCAL_REF.skills, fix: 'Read the flagged lines. Remove skills that pipe downloads into a shell, read credential files or tell the model to hide actions.' },
+);
+
 export const CHECK_BY_ID = Object.fromEntries(CHECKS.map((c) => [c.id, c]));
-export const CATEGORY_ORDER = ['Transport', 'Authorization', 'Protocol', 'Tools', 'Operations', 'Active tests', 'Repository'];
+export const CATEGORY_ORDER = ['Configs', 'Listeners', 'Skills', 'Transport', 'Authorization', 'Protocol', 'Tools', 'Operations', 'Active tests', 'Repository'];
 export const SEVERITY_WEIGHT = { high: 10, medium: 5, low: 2, info: 0 };

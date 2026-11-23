@@ -11,7 +11,7 @@ const code = (s) => {
 export function renderMarkdown(report) {
   const { meta, results, score, notes } = report;
   const lines = [];
-  lines.push('# MCP server readiness report');
+  lines.push(meta.kind === 'local' ? '# MCP security check: AI tools on this computer' : '# MCP server readiness report');
   lines.push('');
   lines.push(`**Grade: ${score.grade}${score.value !== null ? ` (${score.value}/100)` : ''}** · ${score.counts.pass} passed · ${score.counts.warn} warnings · ${score.counts.fail} failed${score.capped ? ' · capped at C by a high-severity failure' : ''}`);
   lines.push('');

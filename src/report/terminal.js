@@ -14,14 +14,36 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   const out = [];
 
   out.push('');
-  out.push(bold(`  ${meta.tool}  ·  MCP server readiness scan`));
-  if (meta.target) out.push(`  Target    ${meta.target}`);
+  out.push(bold(`  ${meta.tool}  ·  ${meta.kind === 'local' ? 'MCP security check of the AI tools on this computer' : 'MCP server readiness scan'}`));
+  if (meta.target && meta.kind !== 'local') out.push(`  Target    ${meta.target}`);
   if (meta.repo) out.push(`  Repo      ${meta.repo}`);
   if (meta.mode) {
     const name = meta.serverInfo?.name ? `${meta.serverInfo.name}${meta.serverInfo.version ? ` ${meta.serverInfo.version}` : ''}` : 'unnamed server';
     out.push(`  Server    ${name}  ·  protocol ${meta.protocolVersion} (${meta.mode === 'modern' ? 'stateless' : 'legacy handshake'})  ·  ${meta.toolCount ?? 0} tool(s)`);
   }
-  out.push(`  Mode      ${meta.active ? c('33', 'passive + active tests') : 'passive (no attack traffic)'}`);
+  if (meta.kind === 'local') {
+    out.push(`  Scope     ${meta.serverCount} MCP server(s) in ${meta.fileCount} config file(s) across ${meta.clientCount} AI tool(s)${meta.project ? `  ·  project ${meta.project}` : ''}`);
+    out.push(`  Privacy   ${meta.connected ? c('33', '--connect: servers were started/contacted to read their tools') : 'nothing left this computer'}`);
+    if (meta.inventory?.length) {
+      out.push('');
+      out.push(bold('  Inventory'));
+      for (const f of meta.inventory) {
+        const scope = f.scope === 'user' ? '' : dim(` (${f.scope})`);
+        out.push(`  ${f.client}${scope}  ${dim(f.file)}`);
+        if (f.error) out.push(c('33', `      could not parse: ${f.error}`));
+        for (const s of f.servers.slice(0, verbose ? 100 : 12)) {
+          out.push(`      ${s.disabled ? dim('○') : '●'} ${s.name}${s.origin && s.origin !== 'user scope' ? dim(` · ${s.origin}`) : ''}  ${dim(`${s.transport}: ${String(s.target).slice(0, 70)}`)}`);
+        }
+        if (!verbose && f.servers.length > 12) out.push(dim(`      …and ${f.servers.length - 12} more (use --verbose)`));
+        if (!f.servers.length && !f.error) out.push(dim('      no servers'));
+      }
+      if (meta.skills?.length) out.push(`  Skills  ${dim(meta.skills.slice(0, 8).map((s) => s.name).join(', ') + (meta.skills.length > 8 ? `, …(${meta.skills.length})` : ''))}`);
+    } else {
+      out.push(dim('  No MCP config files found for the supported AI tools.'));
+    }
+  } else {
+    out.push(`  Mode      ${meta.active ? c('33', 'passive + active tests') : 'passive (no attack traffic)'}`);
+  }
 
   for (const cat of CATEGORY_ORDER) {
     const rows = results.filter((r) => r.category === cat);
@@ -61,6 +83,10 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   for (const n of notes) {
     out.push('');
     out.push(`  ${c('36', 'Note')}  ${n}`);
+  }
+  if (meta.kind === 'local' && (fails.length || warns.length)) {
+    out.push('');
+    out.push(`  ${c('36', 'Share')}  mcpready local --format slack | ${process.platform === 'win32' ? 'clip' : process.platform === 'darwin' ? 'pbcopy' : 'xclip -sel clip'}   ${dim('(secrets are masked)')}`);
   }
   out.push('');
   out.push(dim('  Results describe the tests run at the time shown; they are not a guarantee that no vulnerabilities exist.'));

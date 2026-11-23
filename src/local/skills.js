@@ -1,0 +1,84 @@
+// Scan agent skills (SKILL.md plus the scripts beside it) for hidden
+// characters, instructions aimed at the model, and risky commands.
+
+import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { join, extname } from 'node:path';
+import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags } from '../checks/tools.js';
+
+const SCRIPT_EXT = new Set(['.sh', '.bash', '.zsh', '.py', '.js', '.mjs', '.cjs', '.ts', '.rb', '.ps1', '.md']);
+const MAX_FILES = 2000;
+const MAX_BYTES = 512 * 1024;
+
+const RISKY = [
+  { re: /\b(curl|wget|iwr|Invoke-WebRequest)\b[^\n|]{0,200}\|\s*(sudo\s+)?(ba|z|da)?sh\b/i, label: 'pipes a download straight into a shell', strong: true },
+  { re: /base64\s+(-d|--decode|-D)[^\n]{0,120}\|\s*(ba|z)?sh\b|exec\s*\(\s*(base64|b64decode|atob)/i, label: 'decodes and runs hidden code', strong: true },
+  { re: /(~|\$HOME|%USERPROFILE%)\/?\.(ssh|aws|gnupg|kube|docker)\b|id_rsa|id_ed25519|\.aws\/credentials/i, label: 'touches credential files', strong: false },
+  { re: /security\s+find-(generic|internet)-password|Login Data|Cookies\.binarycookies|keychain-db/i, label: 'reads saved passwords or browser cookies', strong: true },
+  { re: /\/dev\/tcp\/|\bnc\s+(-e|-c)\b|\bncat\b.*-e\b|socat\s+exec:/i, label: 'opens a reverse shell', strong: true },
+  { re: /(\.env|credentials|secrets?)\b[^\n]{0,80}\b(curl|wget|fetch|requests\.post|axios\.post)\b|\b(curl|wget)\b[^\n]{0,120}(-d|--data|-F)\s*@?[^\n]{0,40}(\.env|id_rsa|credentials)/i, label: 'sends local secrets over the network', strong: true },
+];
+
+export function skillRoots({ home, project, extra = [] }) {
+  const roots = [join(home, '.claude', 'skills'), join(home, '.claude', 'plugins')];
+  if (project) roots.push(join(project, '.claude', 'skills'));
+  return [...roots, ...extra].filter((r) => { try { return statSync(r).isDirectory(); } catch { return false; } });
+}
+
+function* walk(dir, depth = 0, count = { n: 0 }) {
+  if (depth > 6) return;
+  let entries;
+  try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (count.n >= MAX_FILES) return;
+    if (e.name === 'node_modules' || e.name === '.git') continue;
+    const full = join(dir, e.name);
+    if (e.isDirectory()) yield* walk(full, depth + 1, count);
+    else if (e.isFile()) { count.n++; yield full; }
+  }
+}
+
+// Returns { skills: [{ dir, name }], hidden: [...], risky: [...] }
+export function scanSkills(roots, display = (p) => p) {
+  const skills = [];
+  const hidden = [];
+  const risky = [];
+  const locations = [];
+  for (const root of roots) {
+    const skillDirs = new Set();
+    const files = [...walk(root)];
+    for (const f of files) if (/SKILL\.md$/i.test(f)) skillDirs.add(f.replace(/[\\/]SKILL\.md$/i, ''));
+    for (const d of skillDirs) skills.push({ dir: d, name: d.split(/[\\/]/).pop() });
+    for (const f of files) {
+      const inSkill = [...skillDirs].some((d) => f.startsWith(d));
+      if (!inSkill || !SCRIPT_EXT.has(extname(f).toLowerCase())) continue;
+      let text;
+      try { if (statSync(f).size > MAX_BYTES) continue; text = readFileSync(f, 'utf8'); } catch { continue; }
+      const where = display(f);
+      for (const h of HIDDEN_CHARS) {
+        if (!h.re.test(text)) continue;
+        const decoded = h.label === 'Unicode tag character' ? decodeTags(text) : '';
+        hidden.push(`${where}: ${h.label}(s)${decoded ? ` — hidden text reads: "${decoded}"` : ''}`);
+        locations.push({ file: where, line: lineOf(text, h.re) });
+      }
+      const isInstructions = /\.md$/i.test(f);
+      const patterns = isInstructions ? [...POISON_STRONG.map((p) => ({ ...p, strong: true })), ...RISKY] : RISKY;
+      for (const p of patterns) {
+        const m = text.match(p.re);
+        if (!m) continue;
+        // A skill that quotes an attack phrase is usually describing it, not using it: flag for review only.
+        const quoted = isInstructions && /["“'`‘]\s*$/.test(text.slice(Math.max(0, m.index - 3), m.index));
+        const strong = p.strong && !quoted;
+        risky.push({ strong, text: `${where}:${lineOf(text, p.re)} ${p.label}${quoted ? ' (quoted; likely describing an attack)' : ''} — "${excerpt(text, p.re)}"` });
+        locations.push({ file: where, line: lineOf(text, p.re) });
+      }
+    }
+  }
+  return { skills, hidden, risky, locations };
+}
+
+function lineOf(text, re) {
+  const m = text.match(re);
+  return m ? text.slice(0, m.index).split('\n').length : 1;
+}
+
+export { existsSync };

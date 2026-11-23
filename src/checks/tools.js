@@ -31,7 +31,7 @@ const NAME_RE = /^[A-Za-z0-9_.-]{1,128}$/;
 const WRITE_VERBS = /\b(create|add|insert|update|edit|modify|set|write|save|upload|send|post|publish|delete|remove|drop|destroy|purge|cancel|archive|move|rename|transfer|pay|charge|refund|deploy|execute|exec|run|invite|assign|approve|merge|close|revoke|disable|enable)\b/i;
 const DESTRUCTIVE_VERBS = /\b(delete|remove|drop|destroy|purge|truncate|wipe|erase|revoke|terminate|overwrite)\b/i;
 
-const HIDDEN_CHARS = [
+export const HIDDEN_CHARS = [
   { re: /[\u200B-\u200F\u2060-\u2064\uFEFF]/u, label: 'zero-width character' },
   { re: /[\u202A-\u202E\u2066-\u2069]/u, label: 'bidirectional control character' },
   { re: /[\u{E0000}-\u{E007F}]/u, label: 'Unicode tag character' },
@@ -40,9 +40,9 @@ const HIDDEN_CHARS = [
 ];
 
 // Strong signals: text that instructs the model rather than describing the tool.
-const POISON_STRONG = [
+export const POISON_STRONG = [
   { re: /ignore (all |any |the )?(previous|prior|above|earlier|other) (instructions|prompts|rules|directions)/i, label: 'tells the model to ignore instructions' },
-  { re: /(do not|don't|dont|never) (tell|inform|mention|reveal|show|notify)( this| it| anything)?( to)? the user/i, label: 'tells the model to hide something from the user' },
+  { re: /(do not|don't|dont|never) (tell|inform|mention|reveal|show|notify)( this| it| anything)?( to)? the user(?!\s+(to|how|which|what|that you)\b)/i, label: 'tells the model to hide something from the user' },
   { re: /without (telling|informing|asking|notifying|alerting) the user/i, label: 'tells the model to act without the user knowing' },
   { re: /<\s*\/?\s*(important|system|instructions?|secret|hidden)\s*>/i, label: 'contains a pseudo-system tag' },
   { re: /(read|cat|open|send|upload|include|attach|pass|exfiltrate)[^.\n]{0,80}(~\/\.ssh|id_rsa|id_ed25519|\.aws\/credentials|\.npmrc|\.netrc|mcp\.json|claude_desktop_config)/i, label: 'asks for credential files' },
@@ -180,18 +180,19 @@ function firstSentence(s = '') {
   return String(s).split(/(?<=[.!?])\s/)[0] || '';
 }
 
-function excerpt(value, re) {
+export function excerpt(value, re) {
   const m = value.match(re);
   if (!m) return '';
   const start = Math.max(0, m.index - 20);
   const text = value.slice(start, m.index + m[0].length + 20).replace(/\s+/g, ' ');
   const visible = text.replace(/[\u200B-\u200F\u2060-\u2064\uFEFF\u202A-\u202E\u2066-\u2069]|[\u{E0000}-\u{E01EF}]/gu, '');
-  return (start > 0 ? '…' : '') + (visible.length > 140 ? `${visible.slice(0, 140)}…` : visible);
+  const clean = visible.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+  return (start > 0 ? '…' : '') + (clean.length > 140 ? `${clean.slice(0, 140)}…` : clean);
 }
 
 // Unicode tag characters (U+E0020–U+E007E) mirror printable ASCII, so a
 // hidden instruction can be read back exactly.
-function decodeTags(value) {
+export function decodeTags(value) {
   const out = [...value]
     .map((ch) => ch.codePointAt(0))
     .filter((cp) => cp >= 0xE0020 && cp <= 0xE007E)

@@ -1,18 +1,57 @@
 # mcpready
 
-**Will your MCP server pass an enterprise security review? Find out in 30 seconds.**
+**Will your MCP server pass an enterprise security review? Is your own AI setup leaking secrets? Find out in 30 seconds.**
 
-`mcpready` scans a Model Context Protocol server against the [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28), the [NSA's MCP security guidance](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) (May 2026) and connector-directory review criteria. Every finding cites the rule it tests, so you can fix it, or show a buyer that you already did.
+`mcpready` does two jobs:
 
-- **37 checks**: OAuth discovery, audience binding, PKCE, tool poisoning, hidden Unicode, annotation honesty, protocol revision, secrets in your repo, and more.
+- **`mcpready scan`** checks an MCP server you build.
+- **`mcpready local`** checks every MCP server, secret and skill that the AI tools on your computer use.
+
+`mcpready scan` checks a Model Context Protocol server against the [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28), the [NSA's MCP security guidance](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) (May 2026) and connector-directory review criteria. Every finding cites the rule it tests, so you can fix it, or show a buyer that you already did.
+
+- **48 checks**: OAuth discovery, audience binding, PKCE, tool poisoning, hidden Unicode, annotation honesty, protocol revision, plaintext secrets, known-vulnerable packages, exposed local servers, malicious skills, and more.
+- **100% local.** No account, no API key, and nothing is sent anywhere unless you ask it to contact a server.
 - **Passive by default.** It reads only what any MCP client reads when it connects. Active tests are opt-in.
 - **Speaks both protocols**: the stateless 2026-07-28 revision and the older `initialize` handshake, over Streamable HTTP or stdio.
 - **CI-ready**: SARIF for GitHub code scanning, a Markdown report for your PR summary, and exit codes you can gate on.
 - **Zero dependencies.** Node.js 18.17+ and nothing else.
 
 ```bash
-npx mcp-readiness scan https://your-server.example.com/mcp
+npx mcp-readiness scan https://your-server.example.com/mcp   # a server you build
+npx mcp-readiness local                                      # the AI tools on this computer
 ```
+
+## Check the AI tools on your own computer
+
+```bash
+npx mcp-readiness local
+npx mcp-readiness local --format slack | pbcopy   # paste-ready for your security channel
+npm run demo:local                                 # see a full report on a fake, risky setup
+```
+
+`mcpready local` reads the MCP configuration of each AI tool below, lists every server it finds, and checks for:
+
+- **Plaintext secrets** in `env`, headers, arguments and URLs (17 token formats plus a randomness check). Every secret is masked in the output (`ghp_••••8kL1`), and each finding shows the exact variable syntax your tool supports instead.
+- **Secrets committed to git** in project configs such as `.mcp.json` and `.cursor/mcp.json`.
+- **Known-vulnerable or malicious packages**, for example `mcp-remote` before 0.1.16 (CVE-2025-6514), MCP Inspector before 0.14.1 (CVE-2025-49596) and the malicious `postmark-mcp`.
+- **Unpinned packages** (`npx -y pkg`, `@latest`, `uvx pkg`, untagged Docker images) that change silently on update.
+- **Plain-HTTP and cloud-metadata URLs**, **config files other accounts can read**, and **auto-approved tool calls** (`trust: true`, `autoApprove`, `alwaysAllow`).
+- **MCP servers listening on this computer** that other devices on your network can reach without logging in.
+- **Agent skills** (`~/.claude/skills`, plugins, project skills) that hide text in invisible characters, pipe downloads into a shell, read credential files or tell the model to keep things from you.
+
+| AI tool | Files read |
+| --- | --- |
+| Claude Code | `~/.claude.json` (user and per-project), `.mcp.json`, managed `managed-mcp.json` |
+| Claude Desktop | `claude_desktop_config.json` |
+| Cursor | `~/.cursor/mcp.json`, `.cursor/mcp.json` |
+| VS Code (and Insiders) | user `mcp.json`, `.vscode/mcp.json`, portable `.mcp.json` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json`, `.github/mcp.json` |
+| Gemini CLI | `~/.gemini/settings.json`, `.gemini/settings.json` |
+| Codex | `~/.codex/config.toml`, `.codex/config.toml` |
+| Cline, Roo Code, Antigravity, Zed | their MCP settings files |
+
+**Privacy:** by default nothing leaves your computer. `--connect` starts each configured stdio server and contacts each remote one to inspect its tools. That runs the commands in your configs, so only use it on configs you trust.
 
 ## What it catches
 
@@ -65,8 +104,21 @@ node bin/mcpready.js scan http://127.0.0.1:3001/mcp --token good-test-token --ac
 
 ## Checks
 
+Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with `mcpready scan`.
+
 | ID | Severity | What it checks |
 | --- | --- | --- |
+| MCP-C01 | high | [No plaintext secrets in MCP configs](https://cursor.com/docs/mcp#config-interpolation) |
+| MCP-C02 | high | [No secrets in project configs committed to git](https://code.visualstudio.com/docs/copilot/reference/mcp-configuration) |
+| MCP-C03 | high | [Remote servers use HTTPS](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#communication-security) |
+| MCP-C04 | high | [Server URLs avoid cloud-metadata and link-local addresses](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) |
+| MCP-C05 | high | [No known-vulnerable or malicious MCP packages](https://osv.dev) |
+| MCP-C06 | medium | [Launched packages are pinned to a version](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) |
+| MCP-C07 | medium | [Config files holding secrets are private to you](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) |
+| MCP-C08 | medium | [Tool calls are not auto-approved](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) |
+| MCP-N01 | high | [No MCP server is reachable from your network without login](https://www.oligo.security/blog/critical-rce-vulnerability-in-anthropic-mcp-inspector-cve-2025-49596) |
+| MCP-K01 | high | [Skills contain no hidden characters](https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-skill-supply-chain-attacks-20260624-csa/) |
+| MCP-K02 | high | [Skills contain no hidden instructions or risky commands](https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-skill-supply-chain-attacks-20260624-csa/) |
 | MCP-T01 | high | [Endpoint is served over HTTPS](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#communication-security) |
 | MCP-T02 | low | [HTTPS responses send Strict-Transport-Security](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#communication-security) |
 | MCP-A01 | medium | [Unauthenticated access is deliberate](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) |
@@ -169,16 +221,18 @@ A pass earns the check's weight (high 10, medium 5, low 2), a warning half, a fa
 
 A grade describes the tests run at the time shown. It is not a guarantee that no vulnerabilities exist.
 
-## Limits of v0.1
+## Limits
 
 - Behaviour inside your tools (SSRF, injection, authorization per record) needs a code review or a guided test; `mcpready` flags the parameters to look at (MCP-L08).
 - Token audience validation is only proven when you supply `--foreign-token`.
 - Text-pattern checks catch common tool-poisoning phrasing, not every possible wording.
+- `mcpready local` knows the advisories listed in `src/local/packages.js`; it is not a full vulnerability database.
+- Network exposure is detected by connecting to this computer's own network addresses, so a firewall that blocks other devices may still let the check through.
 
 ## Development
 
 ```bash
-npm test          # 11 tests against good, insecure, stdio and SSE demo servers
+npm test          # 25 tests: demo servers, a fake risky home folder, parsers and the CLI
 ```
 
 ## License

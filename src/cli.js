@@ -6,7 +6,10 @@ function appendOrWrite(file, text) {
   else writeFileSync(file, text);
 }
 import { parseArgs } from 'node:util';
+import { resolve } from 'node:path';
 import { scan } from './scan.js';
+import { scanLocal } from './local/scan-local.js';
+import { renderSlack } from './report/slack.js';
 import { renderTerminal } from './report/terminal.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
@@ -20,6 +23,8 @@ Usage
   mcpready scan <url>                 Scan a remote (Streamable HTTP) MCP server
   mcpready scan --stdio "<command>"   Start a local stdio server and scan it
   mcpready scan --repo <dir>          Static checks on the server's source code
+  mcpready local                      Check every MCP server your AI tools use on this computer
+                                      (Claude, Cursor, VS Code, Windsurf, Codex, Gemini, Copilot, Cline…)
   mcpready checks                     List every check and the rule it cites
 
 Options
@@ -31,7 +36,7 @@ Options
                            to prove the server rejects it (audience validation)
   --lock <file>            Lockfile for tool-definition pinning (default mcp-tools.lock.json)
   --update-lock            Write the current tool definitions to the lockfile
-  --format <fmt>           terminal (default), markdown, json or sarif
+  --format <fmt>           terminal (default), markdown, json, sarif or slack
   --output <file>          Write the report to a file instead of stdout
   --report <fmt>:<file>    Also write a report in another format, repeatable
                            (for example --report sarif:mcpready.sarif --report markdown:report.md)
@@ -40,6 +45,15 @@ Options
                            high (default), medium, low, info, none
   --timeout <ms>           Per-request timeout (default 10000)
   --verbose                Show passed details and skipped checks
+
+Options for "local"
+  --project <dir>          Also check project configs in this folder (default: current folder)
+  --no-project             Only check user-level configs
+  --no-ports               Don't look for MCP servers listening on this computer
+  --no-skills              Don't scan agent skills
+  --skills <dir>           Also scan skills in this folder, repeatable
+  --connect                Start/contact each configured server to inspect its tools.
+                           This RUNS the configured commands; use only with configs you trust.
   -v, --version            Print the version
   -h, --help               Show this help
 
@@ -48,6 +62,8 @@ Examples
   npx mcp-readiness scan https://mcp.example.com/mcp --token "$TEST_TOKEN" --format markdown --output report.md
   npx mcp-readiness scan --stdio "node dist/server.js" --repo . --update-lock
   npx mcp-readiness scan http://localhost:3000/mcp --active --fail-on medium
+  npx mcp-readiness local
+  npx mcp-readiness local --format slack | pbcopy
 `;
 
 export async function main(argv) {
@@ -72,6 +88,13 @@ export async function main(argv) {
         'fail-on': { type: 'string' },
         timeout: { type: 'string' },
         verbose: { type: 'boolean' },
+        project: { type: 'string' },
+        'no-project': { type: 'boolean' },
+        'no-ports': { type: 'boolean' },
+        'no-skills': { type: 'boolean' },
+        skills: { type: 'string', multiple: true },
+        connect: { type: 'boolean' },
+        home: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -93,16 +116,16 @@ export async function main(argv) {
     process.stdout.write('\n');
     return 0;
   }
-  if (command !== 'scan') {
+  if (command !== 'scan' && command !== 'local') {
     process.stderr.write(`Unknown command "${command}".\n\n${HELP}`);
     return 2;
   }
-  if (!url && !o.stdio && !o.repo) {
+  if (command === 'scan' && !url && !o.stdio && !o.repo) {
     process.stderr.write('Give a server URL, --stdio "<command>", or --repo <dir>.\n');
     return 2;
   }
   const format = o.format || 'terminal';
-  if (!['terminal', 'markdown', 'json', 'sarif'].includes(format)) {
+  if (!['terminal', 'markdown', 'json', 'sarif', 'slack'].includes(format)) {
     process.stderr.write(`Unknown --format "${format}".\n`);
     return 2;
   }
@@ -121,7 +144,7 @@ export async function main(argv) {
   for (const spec of o.report || []) {
     const i = spec.indexOf(':');
     const fmt = i > 0 ? spec.slice(0, i) : '';
-    if (!['markdown', 'md', 'json', 'sarif'].includes(fmt) || !spec.slice(i + 1)) {
+    if (!['markdown', 'md', 'json', 'sarif', 'slack'].includes(fmt) || !spec.slice(i + 1)) {
       process.stderr.write(`Bad --report "${spec}" (expected markdown:<file>, json:<file> or sarif:<file>).\n`);
       return 2;
     }
@@ -134,7 +157,18 @@ export async function main(argv) {
 
   let report;
   try {
-    report = await scan({
+    if (command === 'local') {
+      if (o.connect && format === 'terminal') process.stderr.write('mcpready: --connect starts every configured stdio server and contacts every remote one.\n');
+      report = await scanLocal({
+        home: o.home ? resolve(o.home) : undefined,
+        project: o['no-project'] ? false : resolve(o.project || process.cwd()),
+        ports: !o['no-ports'],
+        skills: !o['no-skills'],
+        skillDirs: (o.skills || []).map((d) => resolve(d)),
+        connect: Boolean(o.connect),
+        timeoutMs: o.timeout ? Number(o.timeout) : undefined,
+      });
+    } else report = await scan({
       url,
       stdio: o.stdio,
       repo: o.repo,
@@ -154,6 +188,7 @@ export async function main(argv) {
   const render = (fmt, opts = {}) => {
     if (fmt === 'json') return JSON.stringify(report, null, 2);
     if (fmt === 'markdown') return renderMarkdown(report);
+    if (fmt === 'slack') return renderSlack(report);
     if (fmt === 'sarif') return renderSarif(report, { anchorPath: o['sarif-path'] || o.lock || 'mcp-tools.lock.json' });
     return renderTerminal(report, { verbose: o.verbose, ...opts });
   };

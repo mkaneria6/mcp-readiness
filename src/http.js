@@ -60,6 +60,7 @@ async function readSse(stream, expectId, ctrl) {
     while ((sep = buffer.search(/\r?\n\r?\n/)) !== -1) {
       const event = buffer.slice(0, sep);
       buffer = buffer.slice(buffer.slice(sep).match(/^\r?\n\r?\n/)[0].length + sep);
+      if (/^event:\s*endpoint/m.test(event)) done = true; // legacy SSE transport announces its POST URL first
       const data = event.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n');
       if (!data) continue;
       try {
