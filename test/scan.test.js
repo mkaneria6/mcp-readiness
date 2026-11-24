@@ -197,11 +197,20 @@ test('helpers', () => {
     { id: '3', status: 'pass', severity: 'high' }, { id: '4', status: 'pass', severity: 'high' },
     { id: '5', status: 'pass', severity: 'high' }, { id: '6', status: 'pass', severity: 'high' },
     { id: '7', status: 'pass', severity: 'high' }, { id: '8', status: 'pass', severity: 'high' },
-    { id: '9', status: 'pass', severity: 'high' }, { id: '10', status: 'fail', severity: 'high' },
-  ]);
+    { id: '9', status: 'pass', severity: 'high' }, { id: '10', status: 'fail', severity: 'high', type: 'vulnerability' },
+  ].map((r) => ({ type: 'vulnerability', ...r })));
   assert.equal(s.value, 90);
   assert.equal(s.grade, 'C');
   assert.equal(s.capped, true);
+  assert.match(s.verdict, /1 open vulnerability \(1 high\)/);
+  // A failed hardening check is not a vulnerability: it lowers the score a little and never caps the grade.
+  const h = score([
+    ...Array.from({ length: 9 }, (_, i) => ({ id: `v${i}`, status: 'pass', severity: 'high', type: 'vulnerability' })),
+    { id: 'h', status: 'fail', severity: 'low', type: 'hardening' },
+  ]);
+  assert.equal(h.grade, 'A');
+  assert.equal(h.capped, false);
+  assert.equal(h.verdict, 'No open vulnerabilities found by these checks');
 });
 
 test('CLI: help, checks list, exit codes', () => {

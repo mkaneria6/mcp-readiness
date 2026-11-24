@@ -1,7 +1,12 @@
 // Small fetch wrapper: timeouts, no thrown errors, and JSON-RPC responses
 // that may arrive as plain JSON or as a Server-Sent Events stream.
 
+// Every host this process sent a request to. Reports list it, so the claim
+// "contacts only the server you name" can be checked for each scan.
+export const contactedHosts = new Set();
+
 export async function httpRequest(url, { method = 'GET', headers = {}, body, timeoutMs = 10000, redirect = 'manual', expectId } = {}) {
+  try { contactedHosts.add(new URL(url).host); } catch { /* invalid URL: fetch reports it */ }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {

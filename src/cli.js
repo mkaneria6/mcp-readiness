@@ -1,4 +1,4 @@
-import { writeFileSync, appendFileSync } from 'node:fs';
+import { writeFileSync, appendFileSync, readFileSync } from 'node:fs';
 
 // GitHub's step-summary file must be appended to, not replaced.
 function appendOrWrite(file, text) {
@@ -14,12 +14,12 @@ import { renderHtml } from './report/html.js';
 import { finalizeReport, verifyReport } from './report/finalize.js';
 import { loadPolicy, applyPolicy, writeStarterPolicy } from './policy.js';
 import { loadBaseline, compareWithBaseline } from './baseline.js';
+import { applyProfile, isProfile, PROFILES, describeProfile } from './profiles.js';
 import { OWASP_MCP, OWASP_GAPS, NIST, MAPPING } from './checks/frameworks.js';
-import { readFileSync } from 'node:fs';
 import { renderTerminal } from './report/terminal.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
-import { exitCodeFor } from './score.js';
+import { exitCodeFor, score } from './score.js';
 import { CHECKS, CATEGORY_ORDER } from './checks/registry.js';
 import { VERSION } from './version.js';
 
@@ -33,6 +33,7 @@ Usage
                                       (Claude, Cursor, VS Code, Windsurf, Codex, Gemini, Copilot, Cline…)
   mcpready checks                     List every check and the rule it cites
   mcpready frameworks                 Show which checks map to OWASP MCP Top 10, NSA and NIST
+  mcpready profiles                   Show the deployment profiles and what each one changes
   mcpready init-policy [file]         Write a starter approval policy (mcpready.policy.json)
   mcpready verify <report.json>       Check that a shared JSON report was not edited
 
@@ -52,6 +53,8 @@ Options
   --sarif-path <file>      Repository file that server findings point to in SARIF
   --fail-on <severity>     Exit 1 if a check fails at this severity or above:
                            high (default), medium, low, info, none
+  --profile <name>         How the server is deployed: standard (default), public, internal,
+                           enterprise or dev. Decides which checks apply and how strict they are.
   --policy <file>          Apply an approval policy: accepted risks, required checks,
                            minimum grade. Prints PASS/FAIL and sets the exit code.
   --baseline <file>        Compare with an earlier JSON report: new and resolved findings
@@ -72,6 +75,11 @@ Options for "local"
   -v, --version            Print the version
   -h, --help               Show this help
 
+Privacy
+  No account, no telemetry, and no external analysis service. "scan" contacts only the
+  server you name and the authorization server it advertises. "local" reads files on
+  this computer and connects only to this computer's own addresses (unless --connect).
+
 Examples
   npx mcp-readiness scan https://mcp.example.com/mcp
   npx mcp-readiness scan https://mcp.example.com/mcp --token "$TEST_TOKEN" --format markdown --output report.md
@@ -79,7 +87,7 @@ Examples
   npx mcp-readiness scan http://localhost:3000/mcp --active --fail-on medium
   npx mcp-readiness local
   npx mcp-readiness local --format slack | pbcopy
-  npx mcp-readiness scan https://mcp.example.com/mcp --policy mcpready.policy.json \
+  npx mcp-readiness scan https://mcp.example.com/mcp --policy mcpready.policy.json \\
       --format html --output readiness-report.html --report json:readiness-report.json
 `;
 
@@ -113,6 +121,7 @@ export async function main(argv) {
         connect: { type: 'boolean' },
         home: { type: 'string' },
         policy: { type: 'string' },
+        profile: { type: 'string' },
         baseline: { type: 'string' },
         'fail-on-new': { type: 'boolean' },
         'prepared-for': { type: 'string' },
@@ -129,6 +138,15 @@ export async function main(argv) {
   if (o.version) { process.stdout.write(`${VERSION}\n`); return 0; }
   const [command, url] = positionals;
   if (o.help || !command) { process.stdout.write(HELP); return 0; }
+
+  if (command === 'profiles') {
+    for (const [name, p] of Object.entries(PROFILES)) {
+      process.stdout.write(`\n  ${name.padEnd(11)} ${p.title}\n              ${p.description}\n`);
+      for (const line of describeProfile(name)) process.stdout.write(`              · ${line}\n`);
+    }
+    process.stdout.write('\n  Use: mcpready scan <url> --profile <name>, or "profile" in a policy file.\n\n');
+    return 0;
+  }
 
   if (command === 'checks') {
     for (const cat of CATEGORY_ORDER) {
@@ -217,6 +235,15 @@ export async function main(argv) {
     process.stderr.write(`mcpready: ${e.message}\n`);
     return 2;
   }
+  const profile = o.profile || policy?.profile || null;
+  if (profile && !isProfile(profile)) {
+    process.stderr.write(`mcpready: unknown profile "${profile}". Choose one of: ${Object.keys(PROFILES).join(', ')}.\n`);
+    return 2;
+  }
+  if (o.profile && command === 'local') {
+    process.stderr.write('mcpready: --profile applies to mcpready scan (how a server is deployed), not to mcpready local.\n');
+    return 2;
+  }
 
   let report;
   try {
@@ -248,6 +275,10 @@ export async function main(argv) {
     return 2;
   }
 
+  if (command !== 'local') {
+    applyProfile(report, profile || 'standard');
+    report.score = score(report.results);
+  }
   if (baseline) compareWithBaseline(report, baseline, o.baseline);
   if (policy) applyPolicy(report, o['fail-on-new'] ? { ...policy, blockNewFindings: true } : policy);
   finalizeReport(report);

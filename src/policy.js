@@ -6,6 +6,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { CHECK_BY_ID } from './checks/registry.js';
 import { parseJsonc } from './local/parse.js';
 import { score } from './score.js';
+import { isProfile, PROFILES } from './profiles.js';
+import { TYPE_ORDER } from './checks/types.js';
 
 const SEVERITIES = ['info', 'low', 'medium', 'high'];
 const GRADES = ['F', 'D', 'C', 'B', 'A'];
@@ -37,8 +39,14 @@ export const STARTER_POLICY_TEXT = `{
   "name": "MCP server approval policy",
   "description": "What an MCP server must show before it is connected to company data.",
 
+  // How the server will be deployed. Decides which checks apply:
+  // standard, public (open, read-only, no user data), internal, enterprise (handles customer or company data) or dev.
+  "profile": "enterprise",
+
   // Block approval on a failed check at this severity or above: high, medium, low, info or none.
   "blockOn": "high",
+  // Which kinds of finding can block: vulnerability, conformance (MCP and OAuth requirements) and hardening.
+  "blockTypes": ["vulnerability", "conformance"],
   // Also block on warnings at that severity.
   "blockOnWarnings": false,
 
@@ -85,6 +93,8 @@ export function validatePolicy(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return ['policy must be a JSON object'];
   if (p.blockOn !== undefined && !SEVERITIES.includes(p.blockOn) && p.blockOn !== 'none') out.push(`blockOn must be one of ${SEVERITIES.join(', ')} or none`);
   if (p.minGrade !== undefined && !GRADES.includes(p.minGrade)) out.push('minGrade must be A, B, C, D or F');
+  if (p.profile !== undefined && !isProfile(p.profile)) out.push(`profile must be one of ${Object.keys(PROFILES).join(', ')}`);
+  if (p.blockTypes !== undefined && (!Array.isArray(p.blockTypes) || !p.blockTypes.length || p.blockTypes.some((t) => !TYPE_ORDER.includes(t)))) out.push(`blockTypes must be a list of ${TYPE_ORDER.join(', ')}`);
   for (const key of ['requireChecks', 'disabledChecks', 'acceptedRisks']) {
     if (p[key] !== undefined && !Array.isArray(p[key])) out.push(`${key} must be a list`);
   }
@@ -145,9 +155,10 @@ export function applyPolicy(report, policy, now = new Date()) {
   const blockOn = policy.blockOn || 'high';
   if (blockOn !== 'none') {
     const min = SEVERITIES.indexOf(blockOn);
+    const types = policy.blockTypes || TYPE_ORDER;
     for (const r of report.results) {
-      const blocking = (r.status === 'fail' || (policy.blockOnWarnings && r.status === 'warn')) && SEVERITIES.indexOf(r.severity) >= min;
-      if (blocking) reasons.push(`${r.id} ${r.status === 'fail' ? 'failed' : 'warned'} (${r.severity}): ${r.title}${r.acceptanceExpired ? ` — risk acceptance expired ${r.acceptanceExpired.expires}` : ''}`);
+      const blocking = (r.status === 'fail' || (policy.blockOnWarnings && r.status === 'warn')) && SEVERITIES.indexOf(r.severity) >= min && types.includes(r.type);
+      if (blocking) reasons.push(`${r.id} ${r.status === 'fail' ? 'failed' : 'warned'} (${r.severity} ${r.type}): ${r.title}${r.acceptanceExpired ? ` — risk acceptance expired ${r.acceptanceExpired.expires}` : ''}`);
     }
   }
   for (const id of policy.requireChecks || []) {

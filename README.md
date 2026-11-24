@@ -10,14 +10,16 @@
 `mcpready scan` checks a Model Context Protocol server against the [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28), the [NSA's MCP security guidance](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) (May 2026) and connector-directory review criteria. Every finding cites the rule it tests, so you can fix it, or show a buyer that you already did.
 
 - **48 checks**: OAuth discovery, audience binding, PKCE, tool poisoning, hidden Unicode, annotation honesty, protocol revision, plaintext secrets, known-vulnerable packages, exposed local servers, malicious skills, and more.
-- **100% local.** No account, no API key, and nothing is sent anywhere unless you ask it to contact a server.
+- **Local-first, no telemetry.** No account, no API key, and no external analysis service: findings are worked out on your machine. `mcpready scan` contacts only the server you name and the authorization server it advertises, and every report lists the hosts it contacted. `mcpready local` reads files and connects only to this computer's own addresses.
 - **Passive by default.** It reads only what any MCP client reads when it connects. Active tests are opt-in.
 - **Speaks both protocols**: the stateless 2026-07-28 revision and the older `initialize` handshake, over Streamable HTTP or stdio.
-- **Evidence a reviewer can check.** Each finding records what was observed, a confidence level, what the check cannot tell you, and the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/), NSA and NIST SP 800-53 requirements it relates to.
+- **Vulnerabilities kept apart from advice.** Each finding is a *vulnerability*, a *conformance gap* (an MCP or OAuth requirement) or a *hardening* recommendation, and the grade weighs them differently. A leaked credential and a missing security.txt are not the same problem.
+- **Deployment profiles.** Judge a server as `public`, `internal`, `enterprise` or `dev`: what is fine for a public docs server fails for one that handles customer data.
+- **Evidence a reviewer can check.** Each finding records what was observed, a `curl` command to reproduce it, a confidence level, what the check cannot tell you, and the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/), NSA and NIST SP 800-53 requirements it relates to.
 - **Approval decisions, not just scores.** An approval policy turns a scan into a recorded PASS/FAIL, with risk acceptances that have an owner and an expiry date.
 - **Change tracking.** Compare with the last report to see new and resolved findings, and block only on what got worse.
 - **Reports for buyers**: a print-ready HTML report with a fingerprint anyone can verify, plus SARIF for GitHub code scanning, Markdown for PR summaries and exit codes you can gate on.
-- **Zero dependencies.** Node.js 18.17+ and nothing else.
+- **Zero dependencies.** Node.js 22 or newer (any supported LTS release: 22, 24 or 26) and nothing else.
 
 ```bash
 npx mcp-readiness scan https://your-server.example.com/mcp   # a server you build
@@ -54,7 +56,7 @@ npm run demo:local                                 # see a full report on a fake
 | Codex | `~/.codex/config.toml`, `.codex/config.toml` |
 | Cline, Roo Code, Antigravity, Zed | their MCP settings files |
 
-**Privacy:** by default nothing leaves your computer. `--connect` starts each configured stdio server and contacts each remote one to inspect its tools. That runs the commands in your configs, so only use it on configs you trust.
+**Privacy:** by default `mcpready local` sends nothing off this computer: it reads config files and probes only this computer's own network addresses. `--connect` starts each configured stdio server and contacts each remote one to inspect its tools. That runs the commands in your configs, so only use it on configs you trust.
 
 ## What it catches
 
@@ -185,13 +187,46 @@ git add mcp-tools.lock.json
 mcpready scan https://mcp.example.com/mcp                 # later: MCP-L10 fails on any change
 ```
 
+## Vulnerabilities, conformance gaps and hardening
+
+Every check has a type:
+
+| Type | Meaning | Examples |
+| --- | --- | --- |
+| Vulnerability | A weakness someone could use against the server or its users now | plaintext secret, tool poisoning, tokens for another API accepted, open server with tools that change data |
+| Conformance gap | Breaks an MCP or OAuth requirement that clients, buyers and directories rely on | no Protected Resource Metadata, legacy protocol only, invalid tool definitions |
+| Hardening | Recommended practice; not a vulnerability by itself | HSTS, security.txt, tool safety labels, pinned dependencies |
+
+Reports group findings by type and say how many vulnerabilities are open. The grade weighs them differently (see [How the grade works](#how-the-grade-works)), and a policy can block on vulnerabilities only.
+
+## Deployment profiles
+
+Whether a finding matters depends on how the server is deployed. Tell `mcpready` with `--profile` (or `"profile"` in a policy file):
+
+| Profile | For | What changes |
+| --- | --- | --- |
+| `standard` (default) | No assumptions | Every check applies as written |
+| `public` | Open, read-only, no user data | Open access is expected; OAuth checks don't apply. Tools that change data still fail. |
+| `internal` | Company network or behind a gateway | No public security contact or Client ID Metadata Documents required |
+| `enterprise` | Handles customer, user or company data | Authentication required: an open server fails at high severity. HSTS, security contact and tool labels count more. |
+| `dev` | A developer's machine, not deployed | Transport, contact and authentication checks don't apply; tool checks still do |
+
+```bash
+mcpready profiles                                            # what each profile changes
+mcpready scan https://mcp.example.com/mcp --profile enterprise
+```
+
+Checks a profile switches off are listed in the report as *not applicable*, with the reason, never as passed.
+
 ## Evidence reports for security reviews
 
 `--format html` writes one self-contained page you can send to a buyer or attach to a vendor review. It contains:
 
 - the grade and, with `--policy`, the approval decision and the reasons for it
 - scope and method: target, protocol, tools inspected, which tests ran
-- each finding with the **observed evidence** (requests sent and what came back), remediation, confidence, limits and related requirements
+- each finding with the **observed evidence** (requests sent and what came back), a **`curl` command to reproduce it**, remediation, confidence, limits and related requirements. Tokens never appear in reports: commands use `$MCP_TOKEN`.
+- an **authentication and authorization** section with every login and token test and its result
+- a **Not tested** section: checks that did not run and why, and what no automated scan can assess
 - the risk acceptance register and changes since the last report
 - coverage of the OWASP MCP Top 10, including the items no automated scan can assess
 - a report ID and SHA-256 fingerprint
@@ -218,7 +253,9 @@ mcpready scan https://mcp.example.com/mcp --policy mcpready.policy.json
 ```jsonc
 {
   "name": "Acme MCP server approval policy",
+  "profile": "enterprise",                             // how the server will be deployed
   "blockOn": "high",                                   // any failed high check blocks approval
+  "blockTypes": ["vulnerability", "conformance"],      // hardening advice never blocks
   "minGrade": "C",
   "requireChecks": ["MCP-T01", "MCP-L05", "MCP-L06"],  // must run and pass
   "disabledChecks": [{ "check": "MCP-O01", "reason": "Contact published in the vendor portal" }],
@@ -273,6 +310,7 @@ steps:
       token: ${{ secrets.MCP_TEST_TOKEN }}
       active: "true"
       fail-on: high
+      profile: enterprise              # optional: how the server is deployed
       policy: mcpready.policy.json     # optional: gate on your approval policy
       baseline: mcp-baseline.json      # optional: report new and resolved findings
       html-report: mcp-readiness.html  # optional: attach the evidence report as an artifact
@@ -295,6 +333,7 @@ Findings appear in the **Security → Code scanning** tab and in the job summary
 | `--output <file>` | Write the report to a file |
 | `--report <fmt>:<file>` | Write additional reports, repeatable |
 | `--fail-on <severity>` | Exit 1 on failures at `high` (default), `medium`, `low`, `info`, or `none` |
+| `--profile <name>` | `standard` (default), `public`, `internal`, `enterprise` or `dev` |
 | `--policy <file>` | Apply an approval policy; the exit code follows its PASS/FAIL decision |
 | `--baseline <file>` | Compare with an earlier JSON report |
 | `--fail-on-new` | With `--baseline`: exit 1 only for new findings at or above `--fail-on` |
@@ -302,13 +341,15 @@ Findings appear in the **Security → Code scanning** tab and in the job summary
 | `--timeout <ms>` | Per-request timeout (default 10000) |
 | `--verbose` | Show passing details and skipped checks |
 
-Other commands: `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready verify <report.json>`.
+Other commands: `mcpready profiles`, `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready verify <report.json>`.
 
 Exit codes: `0` nothing failed at or above `--fail-on` (or the policy decision is PASS), `1` it did (or FAIL), `2` the scan could not run or a policy or baseline file is invalid.
 
 ## How the grade works
 
-A pass earns the check's weight (high 10, medium 5, low 2), a warning half, a failure nothing. Info and skipped checks don't count. Any failed high-severity check caps the grade at C, however high the score. Accepted risks are scored as the failures or warnings they are.
+Each check's weight is its severity (high 10, medium 5, low 2) times its type (vulnerability 1, conformance gap 0.6, hardening 0.3). A pass earns the full weight, a warning half, a failure nothing. Info, skipped and not-applicable checks don't count.
+
+An open high-severity vulnerability caps the grade at C; any other failed vulnerability caps it at B. Conformance gaps and hardening never cap the grade. Accepted risks are scored as the failures or warnings they are.
 
 A grade describes the tests run at the time shown. It is not a guarantee that no vulnerabilities exist.
 
@@ -324,7 +365,7 @@ A grade describes the tests run at the time shown. It is not a guarantee that no
 ## Development
 
 ```bash
-npm test             # 34 tests: demo servers, a fake risky home folder, parsers, policies, reports and the CLI
+npm test             # 38 tests: demo servers, a fake risky home folder, parsers, policies, reports and the CLI
 npm run demo:report  # sample HTML evidence reports in mcpready-demo/
 ```
 

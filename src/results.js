@@ -1,5 +1,6 @@
 import { CHECK_BY_ID } from './checks/registry.js';
 import { MAPPING } from './checks/frameworks.js';
+import { TYPE_BY_ID } from './checks/types.js';
 
 // Collects one result per check.
 // status: pass | warn | fail | info | skip   (plus "accepted", set by a policy)
@@ -26,7 +27,7 @@ export class Results {
 function pick(def) {
   const m = MAPPING[def.id] || {};
   return {
-    title: def.title, category: def.category, severity: def.severity, ref: def.ref, fix: def.fix,
+    title: def.title, category: def.category, severity: def.severity, type: TYPE_BY_ID[def.id] || 'conformance', ref: def.ref, fix: def.fix,
     confidence: m.confidence || 'medium',
     frameworks: { owasp: m.owasp || [], nsa: m.nsa || [], nist: m.nist || [] },
     limits: m.limits || null,

@@ -156,6 +156,9 @@ test('HTML report: decision, evidence, OWASP gaps, and escaped server content', 
   assert.match(html, /&lt;IMPORTANT&gt;/);
   assert.ok(html.includes(r.meta.reportId));
   assert.ok(!/<script/i.test(html), 'no scripts in the report');
+  for (const section of ['Authentication and authorization tests', '<h4>Reproduce</h4>', '<h2>Not tested</h2>', 'open vulnerabilities', 'Conformance gap', 'Requests were sent only to']) {
+    assert.ok(html.includes(section), `missing: ${section}`);
+  }
   const md = renderMarkdown(r);
   assert.match(md, /## Policy decision: ❌ FAIL/);
   assert.match(md, /\*\*Related requirements:\*\* OWASP MCP03 Tool Poisoning/);
@@ -212,4 +215,78 @@ test('local scan: an empty config file is "no servers", not an error', async () 
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('every check has a finding type; hardening never caps the grade', async () => {
+  const { TYPE_BY_ID, TYPES } = await import('../src/checks/types.js');
+  for (const c of CHECKS) assert.ok(TYPES[TYPE_BY_ID[c.id]], `${c.id} has no type`);
+  assert.equal(badReport.results.find((r) => r.id === 'MCP-L06').type, 'vulnerability');
+  assert.equal(badReport.results.find((r) => r.id === 'MCP-O01').type, 'hardening');
+  assert.match(badReport.score.verdict, /open vulnerabilities \(\d high\)/);
+  assert.ok(badReport.score.open.hardening.warn + badReport.score.open.hardening.fail > 0);
+});
+
+test('profiles change which checks apply, and say so', async () => {
+  const { applyProfile } = await import('../src/profiles.js');
+  const { Results } = await import('../src/results.js');
+  const make = (rows) => {
+    const res = new Results();
+    for (const [id, status, message, details] of rows) res.add(id, status, message, { details: details || [] });
+    return { meta: {}, results: res.items };
+  };
+  // Public: an open server whose tools are all labelled read-only is what a public server should be.
+  const pub = applyProfile(make([['MCP-A01', 'warn', 'Server accepts requests with no credentials.'], ['MCP-A04', 'skip', 'Server does not use OAuth.']]), 'public');
+  assert.equal(pub.results[0].status, 'pass');
+  assert.equal(pub.results[1].notApplicable, 'A public server does not need OAuth.');
+  assert.equal(pub.meta.profile.name, 'public');
+  // Enterprise: the same open server fails at high severity.
+  const ent = applyProfile(make([['MCP-A01', 'warn', 'Server accepts requests with no credentials.'], ['MCP-O01', 'warn', 'No security.txt']]), 'enterprise');
+  assert.equal(ent.results[0].status, 'fail');
+  assert.equal(ent.results[0].severity, 'high');
+  assert.equal(ent.results[0].profileChange.from.status, 'warn');
+  assert.equal(ent.results[1].severity, 'medium');
+  // Internal and dev mark checks not applicable instead of passing them.
+  const int = applyProfile(make([['MCP-O01', 'warn', 'No security.txt']]), 'internal');
+  assert.equal(int.results[0].status, 'skip');
+  assert.match(int.results[0].message, /^Not applicable to the internal profile/);
+  const dev = applyProfile(make([['MCP-T01', 'fail', 'HTTP'], ['MCP-L06', 'fail', 'poison']]), 'dev');
+  assert.equal(dev.results[0].status, 'skip');
+  assert.equal(dev.results[1].status, 'fail', 'tool checks still apply to a dev server');
+  assert.throws(() => applyProfile(make([]), 'nope'), /Unknown profile/);
+});
+
+test('reproduction steps: curl commands that never contain the token', async () => {
+  const report = await scan({ url: good.url, token: GOOD_TOKEN, active: true, foreignToken: 'token-issued-for-another-api', lockPath: join(tmp, 'r.lock'), headers: { 'x-tenant': 'acme-secret-tenant' } });
+  const text = JSON.stringify(report);
+  assert.ok(!text.includes(GOOD_TOKEN), 'access token must not appear in the report');
+  assert.ok(!text.includes('token-issued-for-another-api'), 'foreign token must not appear in the report');
+  assert.ok(!text.includes('acme-secret-tenant'), 'custom header values must not appear in the report');
+  const x1 = report.results.find((r) => r.id === 'MCP-X01');
+  assert.match(x1.reproduce.join('\n'), /curl -si -X POST .*Authorization: Bearer mcpready\.invalid\.token/s);
+  const l6 = report.results.find((r) => r.id === 'MCP-L06');
+  assert.match(l6.reproduce.join('\n'), /Authorization: Bearer \$MCP_TOKEN/);
+  assert.match(l6.reproduce.join('\n'), /x-tenant: <value>/);
+  assert.equal(report.results.find((r) => r.id === 'MCP-A04').reproduce[0], `curl -s '${new URL(good.url).origin}/.well-known/oauth-protected-resource/mcp'`);
+  assert.deepEqual(report.meta.contactedHosts, [new URL(good.url).host]);
+});
+
+test('policy: blockTypes limits which kinds of finding block approval; profile from the policy file', async () => {
+  const r = clone(badReport);
+  const g = applyPolicy(r, { blockOn: 'low', blockTypes: ['vulnerability'] });
+  assert.ok(g.reasons.length > 0);
+  assert.ok(g.reasons.every((x) => /vulnerability\)/.test(x)), g.reasons.join('\n'));
+  assert.ok(validatePolicy({ blockTypes: ['bugs'] }).some((p) => p.includes('blockTypes')));
+  assert.ok(validatePolicy({ profile: 'cloud' }).some((p) => p.includes('profile')));
+
+  const policyFile = join(tmp, 'ent.policy.json');
+  writeFileSync(policyFile, JSON.stringify({ name: 'ent', profile: 'enterprise', blockOn: 'none' }));
+  const out = join(tmp, 'ent.json');
+  await cli(['scan', bad.url, '--policy', policyFile, '--format', 'json', '--output', out]);
+  const saved = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(saved.meta.profile.name, 'enterprise');
+  assert.equal(saved.results.find((x) => x.id === 'MCP-A01').severity, 'high');
+  assert.equal((await cli(['scan', bad.url, '--profile', 'cloud'])).status, 2);
+  assert.equal((await cli(['local', '--profile', 'enterprise'])).status, 2);
+  const p = await cli(['profiles']);
+  assert.match(p.stdout, /enterprise {2}Enterprise data/);
 });

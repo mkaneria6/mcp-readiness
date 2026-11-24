@@ -31,6 +31,9 @@ inputs:
     description: Tool-definition lockfile. Commit it so changes to tool definitions show up in review.
     required: false
     default: mcp-tools.lock.json
+  profile:
+    description: How the server is deployed (standard, public, internal, enterprise, dev). Decides which checks apply.
+    required: false
   policy:
     description: Approval policy file (see mcpready init-policy). When set, the job passes or fails on the policy decision.
     required: false
@@ -62,7 +65,7 @@ runs:
   steps:
     - uses: actions/setup-node@v4
       with:
-        node-version: 20
+        node-version: 24
 
     - id: scan
       shell: bash
@@ -74,6 +77,7 @@ runs:
         INPUT_ACTIVE: ${{ inputs.active }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_LOCK: ${{ inputs.lock }}
+        INPUT_PROFILE: ${{ inputs.profile }}
         INPUT_POLICY: ${{ inputs.policy }}
         INPUT_BASELINE: ${{ inputs.baseline }}
         INPUT_FAIL_ON_NEW: ${{ inputs.fail-on-new }}
@@ -87,6 +91,7 @@ runs:
         [ -n "$INPUT_TOKEN" ] && args+=(--token "$INPUT_TOKEN")
         [ "$INPUT_ACTIVE" = "true" ] && args+=(--active)
         args+=(--lock "$INPUT_LOCK" --fail-on "$INPUT_FAIL_ON")
+        [ -n "$INPUT_PROFILE" ] && args+=(--profile "$INPUT_PROFILE")
         [ -n "$INPUT_POLICY" ] && args+=(--policy "$INPUT_POLICY")
         [ -n "$INPUT_BASELINE" ] && args+=(--baseline "$INPUT_BASELINE")
         [ "$INPUT_FAIL_ON_NEW" = "true" ] && args+=(--fail-on-new)

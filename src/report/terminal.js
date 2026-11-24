@@ -1,4 +1,5 @@
 import { CATEGORY_ORDER } from '../checks/registry.js';
+import { openSummary, byPriority } from '../score.js';
 
 const useColor = () => process.stdout.isTTY && !process.env.NO_COLOR && process.env.TERM !== 'dumb';
 
@@ -10,6 +11,7 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
     pass: c('32', '✔'), fail: c('31', '✖'), warn: c('33', '▲'), info: c('36', 'ℹ'), skip: dim('–'), accepted: c('35', '◆'),
   };
   const sevTag = { high: c('31', 'HIGH'), medium: c('33', 'MED '), low: c('36', 'LOW '), info: dim('INFO') };
+  const typeTag = { vulnerability: c('31', 'vulnerability'), conformance: c('33', 'conformance'), hardening: dim('hardening') };
   const { meta, results, score, notes } = report;
   const out = [];
 
@@ -43,6 +45,8 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
     }
   } else {
     out.push(`  Mode      ${meta.active ? c('33', 'passive + active tests') : 'passive (no attack traffic)'}`);
+    if (meta.profile) out.push(`  Profile   ${meta.profile.name}${dim(` · ${meta.profile.description}`)}`);
+    if (meta.contactedHosts) out.push(`  Network   ${meta.contactedHosts.length ? `contacted only ${meta.contactedHosts.join(', ')}` : 'no network requests (stdio)'}`);
   }
 
   for (const cat of CATEGORY_ORDER) {
@@ -53,7 +57,8 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
     out.push(bold(`  ${cat}`));
     for (const r of rows) {
       if (!verbose && r.status === 'skip') continue;
-      const line = `  ${sym[r.status]} ${dim(r.id)} ${sevTag[r.severity]}  ${r.title}`;
+      const open = r.status === 'fail' || r.status === 'warn' || r.status === 'accepted';
+      const line = `  ${sym[r.status]} ${dim(r.id)} ${sevTag[r.severity]}  ${r.title}${open ? `  ${typeTag[r.type] || ''}` : ''}`;
       out.push(line);
       if (r.status !== 'pass' || verbose) out.push(`      ${r.status === 'skip' ? dim(r.message) : r.message}${(r.status === 'fail' || r.status === 'warn') && r.confidence !== 'high' ? dim(`  (confidence: ${r.confidence})`) : ''}`);
       if (r.acceptance) out.push(c('35', `      Risk accepted by ${r.acceptance.approvedBy || r.acceptance.owner} until ${r.acceptance.expires}: ${r.acceptance.reason}`));
@@ -69,7 +74,11 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   out.push('');
   out.push(bold('  Result'));
   const gradeColor = { A: '32', B: '32', C: '33', D: '31', F: '31' }[score.grade] || '0';
-  out.push(`  Readiness grade ${c(`1;${gradeColor}`, score.grade)}${score.value !== null ? `  (${score.value}/100)` : ''}${score.capped ? dim('  · capped at C by a high-severity failure') : ''}`);
+  out.push(`  Readiness grade ${c(`1;${gradeColor}`, score.grade)}${score.value !== null ? `  (${score.value}/100)` : ''}${score.capped ? dim(`  · capped at ${score.cappedBy} by ${score.cappedBy === 'C' ? 'a high-severity vulnerability' : 'an open vulnerability'}`) : ''}`);
+  if (score.open) {
+    out.push(`  ${score.open.vulnerability.fail + score.open.vulnerability.warn ? c('31', score.verdict) : c('32', score.verdict)}`);
+    out.push(`  ${openSummary(score)}`);
+  }
   out.push(`  ${c('32', `${score.counts.pass} passed`)}  ${c('33', `${score.counts.warn} warnings`)}  ${c('31', `${score.counts.fail} failed`)}${score.counts.accepted ? `  ${c('35', `${score.counts.accepted} accepted`)}` : ''}  ${dim(`${score.counts.info} info · ${score.counts.skip} skipped`)}`);
   const { gate, diff } = report;
   if (diff) {
@@ -87,12 +96,12 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
     if (gate.accepted.length) out.push(c('35', `  ${gate.accepted.length} accepted risk(s) on record; see the HTML report for the register.`));
   }
 
-  const top = [...fails.sort(bySeverity), ...warns.sort(bySeverity)].slice(0, 5);
+  const top = [...fails.sort(byPriority), ...warns.sort(byPriority)].slice(0, 5);
   if (top.length) {
     out.push('');
     out.push(bold('  Fix first'));
     top.forEach((r, i) => {
-      out.push(`  ${i + 1}. ${r.title} ${dim(`(${r.id})`)}`);
+      out.push(`  ${i + 1}. ${r.title} ${dim(`(${r.id}, ${r.severity} ${r.type})`)}`);
       out.push(`     ${r.fix}`);
       out.push(dim(`     ${r.ref}`));
     });
@@ -112,7 +121,3 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   return out.join('\n');
 }
 
-const SEV_RANK = { high: 0, medium: 1, low: 2, info: 3 };
-function bySeverity(a, b) {
-  return SEV_RANK[a.severity] - SEV_RANK[b.severity];
-}

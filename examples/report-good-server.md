@@ -2,6 +2,8 @@
 
 **Grade: A (100/100)** · 29 passed · 0 warnings · 0 failed
 
+**No open vulnerabilities found by these checks.** Open findings: 0 vulnerabilities · 0 conformance gaps · 0 hardening recommendations.
+
 | | |
 | --- | --- |
 | Target | `http://127.0.0.1:3001/mcp` |
@@ -9,8 +11,10 @@
 | Protocol | 2026-07-28 (stateless) |
 | Tools | 3 |
 | Tests | passive + active |
-| Scanned | 2026-11-24T00:34:41.612Z with mcpready 0.3.0 |
-| Report ID | `MR-9B9EC50A34D4` |
+| Profile | Enterprise data: Handles customer, user or company data. Authentication is required. |
+| Network | Contacted only `127.0.0.1:3001` |
+| Scanned | 2026-11-24T00:52:13.682Z with mcpready 0.4.0 |
+| Report ID | `MR-23A12E3F35DD` |
 
 ## Policy decision: ✅ PASS
 
@@ -21,7 +25,7 @@ Policy: Example MCP server approval policy
 | Check | Severity | Result | Detail |
 | --- | --- | --- | --- |
 | MCP-T01 Endpoint is served over HTTPS | high | ℹ️ Info | Plain HTTP on localhost: fine for development, but production must use HTTPS. |
-| MCP-T02 HTTPS responses send Strict-Transport-Security | low | — Skipped | Only applies to HTTPS endpoints. |
+| MCP-T02 HTTPS responses send Strict-Transport-Security | medium | — Skipped | Only applies to HTTPS endpoints. |
 | MCP-A01 Unauthenticated access is deliberate | medium | ✅ Pass | Unauthenticated request was refused with HTTP 401. |
 | MCP-A02 401 response carries a WWW-Authenticate Bearer challenge with resource_metadata | medium | ✅ Pass | Challenge points to http://127.0.0.1:3001/.well-known/oauth-protected-resource/mcp |
 | MCP-A03 401 challenge includes the required scope | low | ✅ Pass | Challenge requests scope "crm:read". |
@@ -46,8 +50,8 @@ Policy: Example MCP server approval policy
 | MCP-L07 Tool descriptions are a reviewable length | low | ✅ Pass | All descriptions under 1,000 characters. |
 | MCP-L08 Risky parameters identified for review | info | ✅ Pass | No high-risk parameter names. |
 | MCP-L09 Input schemas reject unexpected properties | info | ✅ Pass | All schemas set additionalProperties: false. |
-| MCP-L10 Tool definitions match the pinned lockfile | medium | ℹ️ Info | No lockfile at /tmp/tmp.ZOdSH8kqUf/g.lock. Run with --update-lock to pin today's tool definitions. |
-| MCP-O01 A security contact is published (security.txt) | low | ✅ Pass | Contact: mailto:security@acme-crm.example |
+| MCP-L10 Tool definitions match the pinned lockfile | medium | ℹ️ Info | No lockfile at /tmp/tmp.ts28xd3cIq/g.lock. Run with --update-lock to pin today's tool definitions. |
+| MCP-O01 A security contact is published (security.txt) | medium | ✅ Pass | Contact: mailto:security@acme-crm.example |
 | MCP-X01 Invalid access tokens are rejected with 401 | high | ✅ Pass | A made-up token got HTTP 401. |
 | MCP-X02 Tokens issued for another resource are rejected | high | ✅ Pass | A valid token for a different resource got HTTP 401. |
 | MCP-X03 Requests from untrusted Origins are refused | medium | ✅ Pass | Request from an untrusted Origin got HTTP 403. |

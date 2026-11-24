@@ -9,16 +9,21 @@ import { checkRepo } from './checks/repo.js';
 import { checkLock, buildLock, writeLock } from './lock.js';
 import { score } from './score.js';
 import { VERSION } from './version.js';
+import { contactedHosts } from './http.js';
+import { addReproduceSteps } from './reproduce.js';
 
 export async function scan(options) {
   const ctx = { options: { timeoutMs: 10000, lockPath: 'mcp-tools.lock.json', ...options }, results: new Results(), trace: [], notes: [] };
   const target = options.url || (options.stdio ? `stdio: ${options.stdio}` : null);
   const meta = { tool: `mcpready ${VERSION}`, target, repo: options.repo || null, startedAt: new Date().toISOString(), mode: null, protocolVersion: null, serverInfo: null, toolCount: null, active: Boolean(options.active) };
 
+  contactedHosts.clear();
   if (options.url) await scanHttp(ctx, meta);
   else if (options.stdio) await scanStdio(ctx, meta);
   if (options.repo) checkRepo(ctx, options.repo);
 
+  meta.contactedHosts = [...contactedHosts];
+  if (options.url) addReproduceSteps(ctx.results.items, { url: options.url, mode: meta.mode, protocolVersion: meta.protocolVersion, token: options.token, headers: options.headers });
   meta.finishedAt = new Date().toISOString();
   return { meta, results: ctx.results.items, score: score(ctx.results.items), notes: ctx.notes, trace: ctx.trace };
 }

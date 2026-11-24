@@ -1,6 +1,8 @@
 import { CATEGORY_ORDER } from '../checks/registry.js';
 
 import { OWASP_MCP, NIST } from '../checks/frameworks.js';
+import { TYPES } from '../checks/types.js';
+import { openSummary, byPriority } from '../score.js';
 
 const ICON = { pass: '✅ Pass', fail: '❌ Fail', warn: '⚠️ Warning', info: 'ℹ️ Info', skip: '— Skipped', accepted: '◆ Risk accepted' };
 const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -15,8 +17,12 @@ export function renderMarkdown(report) {
   const lines = [];
   lines.push(meta.kind === 'local' ? '# MCP security check: AI tools on this computer' : '# MCP server readiness report');
   lines.push('');
-  lines.push(`**Grade: ${score.grade}${score.value !== null ? ` (${score.value}/100)` : ''}** · ${score.counts.pass} passed · ${score.counts.warn} warnings · ${score.counts.fail} failed${score.capped ? ' · capped at C by a high-severity failure' : ''}`);
+  lines.push(`**Grade: ${score.grade}${score.value !== null ? ` (${score.value}/100)` : ''}** · ${score.counts.pass} passed · ${score.counts.warn} warnings · ${score.counts.fail} failed${score.capped ? ` · capped at ${score.cappedBy} by ${score.cappedBy === 'C' ? 'a high-severity vulnerability' : 'an open vulnerability'}` : ''}`);
   lines.push('');
+  if (score.open) {
+    lines.push(`**${score.verdict}.** Open findings: ${openSummary(score)}.`);
+    lines.push('');
+  }
   lines.push('| | |');
   lines.push('| --- | --- |');
   if (meta.target) lines.push(`| Target | \`${esc(meta.target)}\` |`);
@@ -25,6 +31,8 @@ export function renderMarkdown(report) {
   if (meta.protocolVersion) lines.push(`| Protocol | ${meta.protocolVersion} (${meta.mode === 'modern' ? 'stateless' : 'legacy handshake'}) |`);
   if (meta.toolCount !== null) lines.push(`| Tools | ${meta.toolCount} |`);
   lines.push(`| Tests | ${meta.active ? 'passive + active' : 'passive only'} |`);
+  if (meta.profile) lines.push(`| Profile | ${meta.profile.title}: ${esc(meta.profile.description)} |`);
+  if (meta.contactedHosts) lines.push(`| Network | ${meta.contactedHosts.length ? `Contacted only ${meta.contactedHosts.map((h) => `\`${h}\``).join(', ')}` : 'No network requests'} |`);
   lines.push(`| Scanned | ${meta.finishedAt} with ${meta.tool} |`);
   if (meta.reportId) lines.push(`| Report ID | \`${meta.reportId}\` |`);
   lines.push('');
@@ -58,9 +66,8 @@ export function renderMarkdown(report) {
     lines.push('## What to fix');
     lines.push('');
     const rank = { fail: 0, warn: 1, accepted: 2 };
-    const sev = { high: 0, medium: 1, low: 2, info: 3 };
-    for (const r of issues.sort((a, b) => rank[a.status] - rank[b.status] || sev[a.severity] - sev[b.severity])) {
-      lines.push(`### ${r.status === 'fail' ? '❌' : r.status === 'accepted' ? '◆' : '⚠️'} ${r.title} (${r.id}, ${r.severity})`);
+    for (const r of issues.sort((a, b) => rank[a.status] - rank[b.status] || byPriority(a, b))) {
+      lines.push(`### ${r.status === 'fail' ? '❌' : r.status === 'accepted' ? '◆' : '⚠️'} ${r.title} (${r.id}, ${r.severity} ${TYPES[r.type]?.label.toLowerCase() || r.type})`);
       lines.push('');
       lines.push(r.message);
       if (r.details.length) {

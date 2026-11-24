@@ -3,8 +3,13 @@
   "name": "Example MCP server approval policy",
   "description": "What a server must show before we connect it to company data.",
 
+  // How the server will be deployed: standard, public, internal, enterprise or dev (see: mcpready profiles).
+  "profile": "standard",
+
   // Block approval on any failed check at this severity or above: high, medium, low, info or none.
   "blockOn": "high",
+  // Which kinds of finding can block: vulnerability, conformance and hardening.
+  "blockTypes": ["vulnerability", "conformance"],
   "blockOnWarnings": false,
 
   // The grade must be at least this.
