@@ -1,5 +1,5 @@
 name: MCP Readiness Scan
-description: Scan an MCP server against the MCP 2026-07-28 spec, NSA MCP guidance and directory review criteria.
+description: Scan an MCP server against the MCP 2026-07-28 spec, NSA MCP guidance and the OWASP MCP Top 10, with approval policies and evidence reports.
 author: mkaneria6
 branding:
   icon: shield
@@ -31,6 +31,22 @@ inputs:
     description: Tool-definition lockfile. Commit it so changes to tool definitions show up in review.
     required: false
     default: mcp-tools.lock.json
+  policy:
+    description: Approval policy file (see mcpready init-policy). When set, the job passes or fails on the policy decision.
+    required: false
+  baseline:
+    description: Earlier JSON report to compare with. New and resolved findings appear in the job summary.
+    required: false
+  fail-on-new:
+    description: With baseline, fail only on new findings at or above fail-on.
+    required: false
+    default: "false"
+  html-report:
+    description: Write the HTML evidence report to this file (upload it with actions/upload-artifact).
+    required: false
+  json-report:
+    description: Write the JSON report to this file (use it as the next baseline).
+    required: false
   upload-sarif:
     description: Upload findings to GitHub code scanning (needs security-events write permission).
     required: false
@@ -38,7 +54,7 @@ inputs:
 
 outputs:
   exit-code:
-    description: 0 when nothing failed at or above fail-on, 1 otherwise.
+    description: 0 when nothing failed at or above fail-on (or the policy decision is PASS), 1 otherwise, 2 if the scan could not run.
     value: ${{ steps.scan.outputs.exit-code }}
 
 runs:
@@ -58,6 +74,11 @@ runs:
         INPUT_ACTIVE: ${{ inputs.active }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_LOCK: ${{ inputs.lock }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_FAIL_ON_NEW: ${{ inputs.fail-on-new }}
+        INPUT_HTML: ${{ inputs.html-report }}
+        INPUT_JSON: ${{ inputs.json-report }}
       run: |
         args=(scan)
         [ -n "$INPUT_URL" ] && args+=("$INPUT_URL")
@@ -66,6 +87,11 @@ runs:
         [ -n "$INPUT_TOKEN" ] && args+=(--token "$INPUT_TOKEN")
         [ "$INPUT_ACTIVE" = "true" ] && args+=(--active)
         args+=(--lock "$INPUT_LOCK" --fail-on "$INPUT_FAIL_ON")
+        [ -n "$INPUT_POLICY" ] && args+=(--policy "$INPUT_POLICY")
+        [ -n "$INPUT_BASELINE" ] && args+=(--baseline "$INPUT_BASELINE")
+        [ "$INPUT_FAIL_ON_NEW" = "true" ] && args+=(--fail-on-new)
+        [ -n "$INPUT_HTML" ] && args+=(--report "html:$INPUT_HTML")
+        [ -n "$INPUT_JSON" ] && args+=(--report "json:$INPUT_JSON")
         args+=(--report "sarif:mcpready.sarif" --report "markdown:$GITHUB_STEP_SUMMARY")
         code=0
         node "$GITHUB_ACTION_PATH/bin/mcpready.js" "${args[@]}" || code=$?
@@ -82,6 +108,6 @@ runs:
         CODE: ${{ steps.scan.outputs.exit-code }}
       run: |
         if [ "$CODE" != "0" ]; then
-          echo "mcpready found failures at or above the fail-on severity (exit $CODE)."
+          echo "mcpready: the scan did not pass (exit $CODE). See the job summary for the reasons."
           exit 1
         fi

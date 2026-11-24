@@ -70,7 +70,7 @@ export function startBadServer({ port = 0 } = {}) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { url } = await startBadServer({ port: Number(process.env.PORT || 3002) });
   console.log(`Insecure demo MCP server on ${url}  (for testing the scanner only)`);
 }

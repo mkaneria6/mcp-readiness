@@ -10,6 +10,12 @@ import { resolve } from 'node:path';
 import { scan } from './scan.js';
 import { scanLocal } from './local/scan-local.js';
 import { renderSlack } from './report/slack.js';
+import { renderHtml } from './report/html.js';
+import { finalizeReport, verifyReport } from './report/finalize.js';
+import { loadPolicy, applyPolicy, writeStarterPolicy } from './policy.js';
+import { loadBaseline, compareWithBaseline } from './baseline.js';
+import { OWASP_MCP, OWASP_GAPS, NIST, MAPPING } from './checks/frameworks.js';
+import { readFileSync } from 'node:fs';
 import { renderTerminal } from './report/terminal.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderSarif } from './report/sarif.js';
@@ -26,6 +32,9 @@ Usage
   mcpready local                      Check every MCP server your AI tools use on this computer
                                       (Claude, Cursor, VS Code, Windsurf, Codex, Gemini, Copilot, Cline…)
   mcpready checks                     List every check and the rule it cites
+  mcpready frameworks                 Show which checks map to OWASP MCP Top 10, NSA and NIST
+  mcpready init-policy [file]         Write a starter approval policy (mcpready.policy.json)
+  mcpready verify <report.json>       Check that a shared JSON report was not edited
 
 Options
   --token <token>          Access token for servers that require OAuth (use a test account)
@@ -36,13 +45,19 @@ Options
                            to prove the server rejects it (audience validation)
   --lock <file>            Lockfile for tool-definition pinning (default mcp-tools.lock.json)
   --update-lock            Write the current tool definitions to the lockfile
-  --format <fmt>           terminal (default), markdown, json, sarif or slack
+  --format <fmt>           terminal (default), html, markdown, json, sarif or slack
   --output <file>          Write the report to a file instead of stdout
   --report <fmt>:<file>    Also write a report in another format, repeatable
                            (for example --report sarif:mcpready.sarif --report markdown:report.md)
   --sarif-path <file>      Repository file that server findings point to in SARIF
   --fail-on <severity>     Exit 1 if a check fails at this severity or above:
                            high (default), medium, low, info, none
+  --policy <file>          Apply an approval policy: accepted risks, required checks,
+                           minimum grade. Prints PASS/FAIL and sets the exit code.
+  --baseline <file>        Compare with an earlier JSON report: new and resolved findings
+  --fail-on-new            Exit 1 if --baseline shows new findings at or above --fail-on
+  --prepared-for <name>    Client or buyer name shown on HTML reports
+  --assessor <name>        Person or firm shown as the assessor on HTML reports
   --timeout <ms>           Per-request timeout (default 10000)
   --verbose                Show passed details and skipped checks
 
@@ -64,6 +79,8 @@ Examples
   npx mcp-readiness scan http://localhost:3000/mcp --active --fail-on medium
   npx mcp-readiness local
   npx mcp-readiness local --format slack | pbcopy
+  npx mcp-readiness scan https://mcp.example.com/mcp --policy mcpready.policy.json \
+      --format html --output readiness-report.html --report json:readiness-report.json
 `;
 
 export async function main(argv) {
@@ -95,6 +112,11 @@ export async function main(argv) {
         skills: { type: 'string', multiple: true },
         connect: { type: 'boolean' },
         home: { type: 'string' },
+        policy: { type: 'string' },
+        baseline: { type: 'string' },
+        'fail-on-new': { type: 'boolean' },
+        'prepared-for': { type: 'string' },
+        assessor: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -116,6 +138,34 @@ export async function main(argv) {
     process.stdout.write('\n');
     return 0;
   }
+  if (command === 'frameworks') {
+    process.stdout.write(`\nOWASP MCP Top 10 ${OWASP_MCP.version}  ${OWASP_MCP.url}\n`);
+    for (const [code, name] of Object.entries(OWASP_MCP.items)) {
+      const ids = Object.entries(MAPPING).filter(([, m]) => m.owasp.includes(code)).map(([id]) => id);
+      process.stdout.write(`  ${code}  ${name}\n        ${ids.length ? ids.join(', ') : `not assessed: ${OWASP_GAPS[code] || ''}`}\n`);
+    }
+    process.stdout.write(`\nNIST ${NIST.version} (related controls)\n`);
+    for (const [ctl, name] of Object.entries(NIST.controls)) {
+      const ids = Object.entries(MAPPING).filter(([, m]) => m.nist.includes(ctl)).map(([id]) => id);
+      process.stdout.write(`  ${ctl.padEnd(9)} ${name}\n            ${ids.join(', ')}\n`);
+    }
+    process.stdout.write('\nA mapping means the check gathers evidence for that requirement, not that passing it satisfies the requirement.\n\n');
+    return 0;
+  }
+  if (command === 'init-policy') {
+    const file = url || 'mcpready.policy.json';
+    try { writeStarterPolicy(file); } catch (e) { process.stderr.write(`mcpready: ${e.message}\n`); return 2; }
+    process.stdout.write(`Wrote ${file}. Edit it, then run: mcpready scan <url> --policy ${file}\n`);
+    return 0;
+  }
+  if (command === 'verify') {
+    if (!url) { process.stderr.write('Usage: mcpready verify <report.json>\n'); return 2; }
+    let doc;
+    try { doc = JSON.parse(readFileSync(url, 'utf8')); } catch (e) { process.stderr.write(`mcpready: could not read ${url}: ${e.message}\n`); return 2; }
+    const v = verifyReport(doc);
+    process.stdout.write(v.ok ? `OK  ${doc.meta.reportId}: content matches its fingerprint.\n` : `MISMATCH  ${doc.meta?.reportId || url}: ${v.reason}.\n`);
+    return v.ok ? 0 : 1;
+  }
   if (command !== 'scan' && command !== 'local') {
     process.stderr.write(`Unknown command "${command}".\n\n${HELP}`);
     return 2;
@@ -125,7 +175,7 @@ export async function main(argv) {
     return 2;
   }
   const format = o.format || 'terminal';
-  if (!['terminal', 'markdown', 'json', 'sarif', 'slack'].includes(format)) {
+  if (!['terminal', 'markdown', 'json', 'sarif', 'slack', 'html'].includes(format)) {
     process.stderr.write(`Unknown --format "${format}".\n`);
     return 2;
   }
@@ -144,14 +194,27 @@ export async function main(argv) {
   for (const spec of o.report || []) {
     const i = spec.indexOf(':');
     const fmt = i > 0 ? spec.slice(0, i) : '';
-    if (!['markdown', 'md', 'json', 'sarif', 'slack'].includes(fmt) || !spec.slice(i + 1)) {
-      process.stderr.write(`Bad --report "${spec}" (expected markdown:<file>, json:<file> or sarif:<file>).\n`);
+    if (!['markdown', 'md', 'json', 'sarif', 'slack', 'html'].includes(fmt) || !spec.slice(i + 1)) {
+      process.stderr.write(`Bad --report "${spec}" (expected html:, markdown:, json:, sarif: or slack: followed by a file name).\n`);
       return 2;
     }
     extraReports.push({ format: fmt === 'md' ? 'markdown' : fmt, file: spec.slice(i + 1) });
   }
   if (o['foreign-token'] && !o.active) {
     process.stderr.write('--foreign-token only runs with --active.\n');
+    return 2;
+  }
+  if (o['fail-on-new'] && !o.baseline) {
+    process.stderr.write('--fail-on-new needs --baseline <previous report.json>.\n');
+    return 2;
+  }
+  let policy = null;
+  let baseline = null;
+  try {
+    if (o.policy) policy = loadPolicy(o.policy);
+    if (o.baseline) baseline = loadBaseline(o.baseline);
+  } catch (e) {
+    process.stderr.write(`mcpready: ${e.message}\n`);
     return 2;
   }
 
@@ -185,8 +248,13 @@ export async function main(argv) {
     return 2;
   }
 
+  if (baseline) compareWithBaseline(report, baseline, o.baseline);
+  if (policy) applyPolicy(report, o['fail-on-new'] ? { ...policy, blockNewFindings: true } : policy);
+  finalizeReport(report);
+
   const render = (fmt, opts = {}) => {
     if (fmt === 'json') return JSON.stringify(report, null, 2);
+    if (fmt === 'html') return renderHtml(report, { preparedFor: o['prepared-for'], assessor: o.assessor });
     if (fmt === 'markdown') return renderMarkdown(report);
     if (fmt === 'slack') return renderSlack(report);
     if (fmt === 'sarif') return renderSarif(report, { anchorPath: o['sarif-path'] || o.lock || 'mcp-tools.lock.json' });
@@ -201,5 +269,11 @@ export async function main(argv) {
   } else {
     process.stdout.write(`${text}\n`);
   }
-  return exitCodeFor(report.results, failOn);
+  if (report.gate) return report.gate.decision === 'PASS' ? 0 : 1;
+  let code = exitCodeFor(report.results, failOn);
+  if (o['fail-on-new'] && report.diff) {
+    const order = ['info', 'low', 'medium', 'high'];
+    if (failOn !== 'none' && report.diff.newFindings.some((f) => order.indexOf(f.severity) >= order.indexOf(failOn))) code = 1;
+  }
+  return code;
 }

@@ -7,6 +7,9 @@ if (major < 18 || (major === 18 && minor < 17)) {
   process.exit(2);
 }
 
+// Piping into `head` closes stdout early; that is not an error.
+process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(process.exitCode ?? 0); throw e; });
+
 main(process.argv.slice(2)).then(
   (code) => { process.exitCode = code; },
   (err) => { process.stderr.write(`mcpready: unexpected error: ${err.stack || err}\n`); process.exitCode = 2; },

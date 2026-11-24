@@ -7,7 +7,7 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   const bold = (s) => c('1', s);
   const dim = (s) => c('2', s);
   const sym = {
-    pass: c('32', '✔'), fail: c('31', '✖'), warn: c('33', '▲'), info: c('36', 'ℹ'), skip: dim('–'),
+    pass: c('32', '✔'), fail: c('31', '✖'), warn: c('33', '▲'), info: c('36', 'ℹ'), skip: dim('–'), accepted: c('35', '◆'),
   };
   const sevTag = { high: c('31', 'HIGH'), medium: c('33', 'MED '), low: c('36', 'LOW '), info: dim('INFO') };
   const { meta, results, score, notes } = report;
@@ -32,7 +32,7 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
         out.push(`  ${f.client}${scope}  ${dim(f.file)}`);
         if (f.error) out.push(c('33', `      could not parse: ${f.error}`));
         for (const s of f.servers.slice(0, verbose ? 100 : 12)) {
-          out.push(`      ${s.disabled ? dim('○') : '●'} ${s.name}${s.origin && s.origin !== 'user scope' ? dim(` · ${s.origin}`) : ''}  ${dim(`${s.transport}: ${String(s.target).slice(0, 70)}`)}`);
+          out.push(`      ${s.disabled ? dim('○') : '●'} ${s.name}${s.origin && s.origin !== 'user scope' ? dim(` · ${s.origin}`) : ''}  ${dim(`${s.transport}: ${String(s.target).length > 70 ? `${String(s.target).slice(0, 69)}…` : s.target}`)}`);
         }
         if (!verbose && f.servers.length > 12) out.push(dim(`      …and ${f.servers.length - 12} more (use --verbose)`));
         if (!f.servers.length && !f.error) out.push(dim('      no servers'));
@@ -55,7 +55,9 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
       if (!verbose && r.status === 'skip') continue;
       const line = `  ${sym[r.status]} ${dim(r.id)} ${sevTag[r.severity]}  ${r.title}`;
       out.push(line);
-      if (r.status !== 'pass' || verbose) out.push(`      ${r.status === 'skip' ? dim(r.message) : r.message}`);
+      if (r.status !== 'pass' || verbose) out.push(`      ${r.status === 'skip' ? dim(r.message) : r.message}${(r.status === 'fail' || r.status === 'warn') && r.confidence !== 'high' ? dim(`  (confidence: ${r.confidence})`) : ''}`);
+      if (r.acceptance) out.push(c('35', `      Risk accepted by ${r.acceptance.approvedBy || r.acceptance.owner} until ${r.acceptance.expires}: ${r.acceptance.reason}`));
+      if (r.acceptanceExpired) out.push(c('33', `      Risk acceptance expired ${r.acceptanceExpired.expires} (owner ${r.acceptanceExpired.owner}); it no longer applies.`));
       const shown = r.status === 'pass' && !verbose ? [] : r.details.slice(0, verbose ? 50 : 5);
       for (const d of shown) out.push(dim(`        · ${d}`));
       if (!verbose && r.status !== 'pass' && r.details.length > 5) out.push(dim(`        · …and ${r.details.length - 5} more (use --verbose)`));
@@ -68,7 +70,22 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   out.push(bold('  Result'));
   const gradeColor = { A: '32', B: '32', C: '33', D: '31', F: '31' }[score.grade] || '0';
   out.push(`  Readiness grade ${c(`1;${gradeColor}`, score.grade)}${score.value !== null ? `  (${score.value}/100)` : ''}${score.capped ? dim('  · capped at C by a high-severity failure') : ''}`);
-  out.push(`  ${c('32', `${score.counts.pass} passed`)}  ${c('33', `${score.counts.warn} warnings`)}  ${c('31', `${score.counts.fail} failed`)}  ${dim(`${score.counts.info} info · ${score.counts.skip} skipped`)}`);
+  out.push(`  ${c('32', `${score.counts.pass} passed`)}  ${c('33', `${score.counts.warn} warnings`)}  ${c('31', `${score.counts.fail} failed`)}${score.counts.accepted ? `  ${c('35', `${score.counts.accepted} accepted`)}` : ''}  ${dim(`${score.counts.info} info · ${score.counts.skip} skipped`)}`);
+  const { gate, diff } = report;
+  if (diff) {
+    out.push('');
+    out.push(bold('  Since the baseline'));
+    out.push(`  ${diff.baselineReportId || diff.baselineFile}${diff.baselineDate ? ` (${diff.baselineDate.slice(0, 10)})` : ''}: grade ${diff.gradeFrom} → ${diff.gradeTo}  ·  ${c(diff.newFindings.length ? '31' : '32', `${diff.newFindings.length} new`)}  ·  ${c('32', `${diff.resolved.length} resolved`)}  ·  ${diff.unchanged} unchanged${diff.sameTarget ? '' : c('33', '  ·  different target')}`);
+    for (const f of diff.newFindings.slice(0, 5)) out.push(`  ${c('31', '+')} ${f.id} ${dim(f.detail.slice(0, 110))}`);
+    for (const f of diff.resolved.slice(0, 3)) out.push(`  ${c('32', '−')} ${f.id} ${dim(f.detail.slice(0, 110))}`);
+  }
+  if (gate) {
+    out.push('');
+    out.push(`  ${bold('Policy decision')}  ${gate.decision === 'PASS' ? c('1;32', 'PASS') : c('1;31', 'FAIL')}  ${dim(gate.policy)}`);
+    for (const r of gate.reasons.slice(0, 8)) out.push(`  ${c('31', '·')} ${r}`);
+    if (gate.reasons.length > 8) out.push(dim(`  · …and ${gate.reasons.length - 8} more`));
+    if (gate.accepted.length) out.push(c('35', `  ${gate.accepted.length} accepted risk(s) on record; see the HTML report for the register.`));
+  }
 
   const top = [...fails.sort(bySeverity), ...warns.sort(bySeverity)].slice(0, 5);
   if (top.length) {
@@ -89,6 +106,7 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
     out.push(`  ${c('36', 'Share')}  mcpready local --format slack | ${process.platform === 'win32' ? 'clip' : process.platform === 'darwin' ? 'pbcopy' : 'xclip -sel clip'}   ${dim('(secrets are masked)')}`);
   }
   out.push('');
+  if (meta.reportId) out.push(dim(`  Report ${meta.reportId}  ·  ${meta.finishedAt}`));
   out.push(dim('  Results describe the tests run at the time shown; they are not a guarantee that no vulnerabilities exist.'));
   out.push('');
   return out.join('\n');

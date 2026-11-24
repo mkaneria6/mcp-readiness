@@ -1,0 +1,30 @@
+{
+  // Approval policy for MCP servers. Run: mcpready scan <url> --policy examples/mcpready.policy.json
+  "name": "Example MCP server approval policy",
+  "description": "What a server must show before we connect it to company data.",
+
+  // Block approval on any failed check at this severity or above: high, medium, low, info or none.
+  "blockOn": "high",
+  "blockOnWarnings": false,
+
+  // The grade must be at least this.
+  "minGrade": "C",
+
+  // These checks must run and pass. A skipped check counts as not passed.
+  "requireChecks": ["MCP-T01", "MCP-L05", "MCP-L06"],
+
+  // Checks that do not apply to your environment. Each needs a reason, and the report shows it.
+  "disabledChecks": [],
+
+  // Known risks you have decided to live with for now. Each needs a reason, an owner and an expiry date.
+  // An expired acceptance stops applying, and the report says so.
+  "acceptedRisks": [
+    {
+      "check": "MCP-X03",
+      "reason": "Origin is enforced by our API gateway in front of this server.",
+      "owner": "platform@example.com",
+      "approvedBy": "Dana Lee, Head of Security",
+      "expires": "2027-06-30"
+    }
+  ]
+}

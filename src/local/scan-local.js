@@ -36,7 +36,8 @@ export async function scanLocal(options = {}) {
     let doc = null; let error = null;
     try {
       const text = readFileSync(def.path, 'utf8');
-      doc = def.format === 'toml' ? parseTomlSubset(text) : parseJsonc(text);
+      // An empty file is a tool that was installed but never configured: no servers, not an error.
+      doc = !text.trim() ? {} : def.format === 'toml' ? parseTomlSubset(text) : parseJsonc(text);
     } catch (e) { error = e.message.split('\n')[0]; }
     const entries = error ? [] : extractServers(def, doc).map((e) => ({ ...e, server: normaliseServer(e.server) }));
     let mode = null;

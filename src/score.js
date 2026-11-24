@@ -6,16 +6,18 @@ import { SEVERITY_WEIGHT } from './checks/registry.js';
 export function score(results) {
   let total = 0;
   let earned = 0;
-  const counts = { pass: 0, warn: 0, fail: 0, info: 0, skip: 0 };
+  const counts = { pass: 0, warn: 0, fail: 0, info: 0, skip: 0, accepted: 0 };
   let highFail = false;
   for (const r of results) {
     counts[r.status] = (counts[r.status] || 0) + 1;
+    // An accepted risk is still a risk: the grade uses the status before acceptance.
+    const st = r.status === 'accepted' ? r.originalStatus : r.status;
     const w = SEVERITY_WEIGHT[r.severity] ?? 0;
-    if (!w || r.status === 'skip' || r.status === 'info') continue;
+    if (!w || st === 'skip' || st === 'info') continue;
     total += w;
-    if (r.status === 'pass') earned += w;
-    else if (r.status === 'warn') earned += w / 2;
-    if (r.status === 'fail' && r.severity === 'high') highFail = true;
+    if (st === 'pass') earned += w;
+    else if (st === 'warn') earned += w / 2;
+    if (st === 'fail' && r.severity === 'high') highFail = true;
   }
   if (!total) return { value: null, grade: 'N/A', counts, capped: false };
   const value = Math.round((100 * earned) / total);

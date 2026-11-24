@@ -92,7 +92,7 @@ export function startGoodServer({ port = 0 } = {}) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { url } = await startGoodServer({ port: Number(process.env.PORT || 3001) });
   console.log(`Good demo MCP server on ${url}  (test token: ${GOOD_TOKEN})`);
 }

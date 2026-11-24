@@ -1,15 +1,20 @@
 # MCP server readiness report
 
-**Grade: A (100/100)** · 30 passed · 0 warnings · 0 failed
+**Grade: A (100/100)** · 29 passed · 0 warnings · 0 failed
 
 | | |
 | --- | --- |
-| Target | `http://localhost:3001/mcp` |
+| Target | `http://127.0.0.1:3001/mcp` |
 | Server | acme-crm-mcp 1.4.0 |
 | Protocol | 2026-07-28 (stateless) |
 | Tools | 3 |
 | Tests | passive + active |
-| Scanned | 2026-11-22T18:15:54.996Z with mcpready 0.1.0 |
+| Scanned | 2026-11-24T00:34:41.612Z with mcpready 0.3.0 |
+| Report ID | `MR-9B9EC50A34D4` |
+
+## Policy decision: ✅ PASS
+
+Policy: Example MCP server approval policy
 
 ## All checks
 
@@ -18,17 +23,17 @@
 | MCP-T01 Endpoint is served over HTTPS | high | ℹ️ Info | Plain HTTP on localhost: fine for development, but production must use HTTPS. |
 | MCP-T02 HTTPS responses send Strict-Transport-Security | low | — Skipped | Only applies to HTTPS endpoints. |
 | MCP-A01 Unauthenticated access is deliberate | medium | ✅ Pass | Unauthenticated request was refused with HTTP 401. |
-| MCP-A02 401 response carries a WWW-Authenticate Bearer challenge with resource_metadata | medium | ✅ Pass | Challenge points to http://localhost:3001/.well-known/oauth-protected-resource/mcp |
+| MCP-A02 401 response carries a WWW-Authenticate Bearer challenge with resource_metadata | medium | ✅ Pass | Challenge points to http://127.0.0.1:3001/.well-known/oauth-protected-resource/mcp |
 | MCP-A03 401 challenge includes the required scope | low | ✅ Pass | Challenge requests scope "crm:read". |
-| MCP-A04 Protected Resource Metadata (RFC 9728) is published | high | ✅ Pass | Found via challenge: http://localhost:3001/.well-known/oauth-protected-resource/mcp |
-| MCP-A05 Metadata `resource` matches this server (audience binding) | high | ✅ Pass | resource = http://localhost:3001/mcp |
+| MCP-A04 Protected Resource Metadata (RFC 9728) is published | high | ✅ Pass | Found via challenge: http://127.0.0.1:3001/.well-known/oauth-protected-resource/mcp |
+| MCP-A05 Metadata `resource` matches this server (audience binding) | high | ✅ Pass | resource = http://127.0.0.1:3001/mcp |
 | MCP-A06 Metadata does not advertise offline_access | low | ✅ Pass | scopes_supported: crm:read, crm:write |
-| MCP-A07 Authorization server metadata is discoverable | high | ✅ Pass | RFC 8414 metadata at http://localhost:3001/.well-known/oauth-authorization-server/auth |
+| MCP-A07 Authorization server metadata is discoverable | high | ✅ Pass | RFC 8414 metadata at http://127.0.0.1:3001/.well-known/oauth-authorization-server/auth |
 | MCP-A08 Authorization server advertises PKCE S256 | high | ✅ Pass | code_challenge_methods_supported: S256 |
 | MCP-A09 Client registration uses Client ID Metadata Documents | medium | ✅ Pass | Client ID Metadata Documents supported. |
 | MCP-A10 Authorization server identifies itself in responses (RFC 9207) | low | ✅ Pass | authorization_response_iss_parameter_supported: true |
 | MCP-A11 Authorization server endpoints use HTTPS | high | ✅ Pass | Issuer, authorization and token endpoints use HTTPS. |
-| MCP-A12 Authorization server `issuer` matches the advertised URL | medium | ✅ Pass | issuer = http://localhost:3001/auth |
+| MCP-A12 Authorization server `issuer` matches the advertised URL | medium | ✅ Pass | issuer = http://127.0.0.1:3001/auth |
 | MCP-P01 Server speaks the current protocol revision (2026-07-28) | medium | ✅ Pass | Speaks 2026-07-28 (stateless; answered server/discover). |
 | MCP-P02 Server identifies itself (name and version) | low | ✅ Pass | acme-crm-mcp 1.4.0 |
 | MCP-P03 Unknown methods return a clean JSON-RPC error | medium | ✅ Pass | Returned -32601 method not found. |
@@ -41,7 +46,7 @@
 | MCP-L07 Tool descriptions are a reviewable length | low | ✅ Pass | All descriptions under 1,000 characters. |
 | MCP-L08 Risky parameters identified for review | info | ✅ Pass | No high-risk parameter names. |
 | MCP-L09 Input schemas reject unexpected properties | info | ✅ Pass | All schemas set additionalProperties: false. |
-| MCP-L10 Tool definitions match the pinned lockfile | medium | ✅ Pass | All 3 tool definition(s) match the lockfile from 2026-11-22T18:14:50.716Z. |
+| MCP-L10 Tool definitions match the pinned lockfile | medium | ℹ️ Info | No lockfile at /tmp/tmp.ZOdSH8kqUf/g.lock. Run with --update-lock to pin today's tool definitions. |
 | MCP-O01 A security contact is published (security.txt) | low | ✅ Pass | Contact: mailto:security@acme-crm.example |
 | MCP-X01 Invalid access tokens are rejected with 401 | high | ✅ Pass | A made-up token got HTTP 401. |
 | MCP-X02 Tokens issued for another resource are rejected | high | ✅ Pass | A valid token for a different resource got HTTP 401. |

@@ -13,7 +13,10 @@
 - **100% local.** No account, no API key, and nothing is sent anywhere unless you ask it to contact a server.
 - **Passive by default.** It reads only what any MCP client reads when it connects. Active tests are opt-in.
 - **Speaks both protocols**: the stateless 2026-07-28 revision and the older `initialize` handshake, over Streamable HTTP or stdio.
-- **CI-ready**: SARIF for GitHub code scanning, a Markdown report for your PR summary, and exit codes you can gate on.
+- **Evidence a reviewer can check.** Each finding records what was observed, a confidence level, what the check cannot tell you, and the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/), NSA and NIST SP 800-53 requirements it relates to.
+- **Approval decisions, not just scores.** An approval policy turns a scan into a recorded PASS/FAIL, with risk acceptances that have an owner and an expiry date.
+- **Change tracking.** Compare with the last report to see new and resolved findings, and block only on what got worse.
+- **Reports for buyers**: a print-ready HTML report with a fingerprint anyone can verify, plus SARIF for GitHub code scanning, Markdown for PR summaries and exit codes you can gate on.
 - **Zero dependencies.** Node.js 18.17+ and nothing else.
 
 ```bash
@@ -88,8 +91,9 @@ npx mcp-readiness scan https://mcp.example.com/mcp --token "$MCP_TEST_TOKEN"
 # Local stdio server, plus static checks on its source
 npx mcp-readiness scan --stdio "node dist/server.js" --repo .
 
-# Shareable report for a security review
-npx mcp-readiness scan https://mcp.example.com/mcp --format markdown --output mcp-readiness-report.md
+# Evidence report for a security review (open in a browser, print to PDF)
+npx mcp-readiness scan https://mcp.example.com/mcp --format html --output readiness-report.html \
+    --report json:readiness-report.json --prepared-for "Acme Corp" --assessor "Your name"
 ```
 
 ### Try it on the demo servers
@@ -100,6 +104,12 @@ npm run demo:bad &  sleep 1        # insecure server on http://127.0.0.1:3002/mc
 npm run demo:good &  sleep 1       # well-built server on http://127.0.0.1:3001/mcp
 node bin/mcpready.js scan http://127.0.0.1:3002/mcp --active
 node bin/mcpready.js scan http://127.0.0.1:3001/mcp --token good-test-token --active
+```
+
+Or generate sample HTML reports in one step (writes to `mcpready-demo/`):
+
+```bash
+npm run demo:report
 ```
 
 ## Checks
@@ -175,6 +185,78 @@ git add mcp-tools.lock.json
 mcpready scan https://mcp.example.com/mcp                 # later: MCP-L10 fails on any change
 ```
 
+## Evidence reports for security reviews
+
+`--format html` writes one self-contained page you can send to a buyer or attach to a vendor review. It contains:
+
+- the grade and, with `--policy`, the approval decision and the reasons for it
+- scope and method: target, protocol, tools inspected, which tests ran
+- each finding with the **observed evidence** (requests sent and what came back), remediation, confidence, limits and related requirements
+- the risk acceptance register and changes since the last report
+- coverage of the OWASP MCP Top 10, including the items no automated scan can assess
+- a report ID and SHA-256 fingerprint
+
+Add `--prepared-for` and `--assessor` to name the client and the person or firm who ran it. Print to PDF from any browser.
+
+Keep the JSON alongside it (`--report json:report.json`). Anyone can check that the JSON was not edited after the scan:
+
+```bash
+mcpready verify report.json   # OK  MR-AB9698BF5E15: content matches its fingerprint.
+```
+
+The fingerprint detects edits to the JSON. It is not a signature: it does not prove who ran the scan.
+
+## Approval policy
+
+A policy file records what your organization requires before a server is connected to company data.
+
+```bash
+mcpready init-policy                                 # writes a starter mcpready.policy.json with comments
+mcpready scan https://mcp.example.com/mcp --policy mcpready.policy.json
+```
+
+```jsonc
+{
+  "name": "Acme MCP server approval policy",
+  "blockOn": "high",                                   // any failed high check blocks approval
+  "minGrade": "C",
+  "requireChecks": ["MCP-T01", "MCP-L05", "MCP-L06"],  // must run and pass
+  "disabledChecks": [{ "check": "MCP-O01", "reason": "Contact published in the vendor portal" }],
+  "acceptedRisks": [{
+    "check": "MCP-X03",
+    "reason": "Origin is enforced by our API gateway in front of this server.",
+    "owner": "platform@acme.example",
+    "approvedBy": "Dana Lee, Head of Security",
+    "expires": "2027-06-30"
+  }]
+}
+```
+
+- The report shows **Policy decision: PASS** or **FAIL** with every reason. With `--policy`, the exit code follows the decision.
+- An accepted risk is still shown, marked as accepted, with its owner and expiry. It does not improve the grade.
+- When an acceptance expires it stops applying, and the report says so.
+- An acceptance can name a `match` string to cover only one finding of a check (for example one tool).
+- See [`examples/mcpready.policy.json`](examples/mcpready.policy.json).
+
+## Track changes between reviews
+
+Compare with an earlier JSON report to see what changed since the last approval:
+
+```bash
+mcpready scan https://mcp.example.com/mcp --format json --output baseline.json        # at approval time
+mcpready scan https://mcp.example.com/mcp --baseline baseline.json --fail-on-new      # later, or in CI
+```
+
+The report lists new and resolved findings and the grade change. `--fail-on-new` exits 1 only when a new finding is at or above `--fail-on`, so existing, known issues don't break every build.
+
+## Framework mapping
+
+```bash
+mcpready frameworks   # which checks relate to each OWASP MCP Top 10 item and NIST 800-53 control
+```
+
+Each check is mapped to the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/) (2025, beta), the headings of the NSA's [MCP security guidance](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) (PP-26-1834, May 2026) and [NIST SP 800-53 Rev. 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) controls. A mapping means the check gathers evidence for that requirement. Passing a check does not by itself satisfy the requirement, and two OWASP items (MCP08 audit logging inside the server, MCP10 runtime context sharing) cannot be assessed by any automated scan. The reports say so.
+
 ## In CI (GitHub Actions)
 
 ```yaml
@@ -191,6 +273,9 @@ steps:
       token: ${{ secrets.MCP_TEST_TOKEN }}
       active: "true"
       fail-on: high
+      policy: mcpready.policy.json     # optional: gate on your approval policy
+      baseline: mcp-baseline.json      # optional: report new and resolved findings
+      html-report: mcp-readiness.html  # optional: attach the evidence report as an artifact
 ```
 
 Findings appear in the **Security → Code scanning** tab and in the job summary. A complete workflow is in [`examples/github-workflow.yml`](examples/github-workflow.yml).
@@ -206,18 +291,24 @@ Findings appear in the **Security → Code scanning** tab and in the job summary
 | `--active` | Add active tests (own servers only) |
 | `--foreign-token <token>` | With `--active`: prove tokens for another resource are rejected |
 | `--lock <file>` / `--update-lock` | Tool-definition lockfile (default `mcp-tools.lock.json`) |
-| `--format` | `terminal` (default), `markdown`, `json`, `sarif` |
+| `--format` | `terminal` (default), `html`, `markdown`, `json`, `sarif`, `slack` |
 | `--output <file>` | Write the report to a file |
 | `--report <fmt>:<file>` | Write additional reports, repeatable |
 | `--fail-on <severity>` | Exit 1 on failures at `high` (default), `medium`, `low`, `info`, or `none` |
+| `--policy <file>` | Apply an approval policy; the exit code follows its PASS/FAIL decision |
+| `--baseline <file>` | Compare with an earlier JSON report |
+| `--fail-on-new` | With `--baseline`: exit 1 only for new findings at or above `--fail-on` |
+| `--prepared-for <name>` / `--assessor <name>` | Names shown on HTML reports |
 | `--timeout <ms>` | Per-request timeout (default 10000) |
 | `--verbose` | Show passing details and skipped checks |
 
-Exit codes: `0` nothing failed at or above `--fail-on`, `1` it did, `2` the scan could not run.
+Other commands: `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready verify <report.json>`.
+
+Exit codes: `0` nothing failed at or above `--fail-on` (or the policy decision is PASS), `1` it did (or FAIL), `2` the scan could not run or a policy or baseline file is invalid.
 
 ## How the grade works
 
-A pass earns the check's weight (high 10, medium 5, low 2), a warning half, a failure nothing. Info and skipped checks don't count. Any failed high-severity check caps the grade at C, however high the score.
+A pass earns the check's weight (high 10, medium 5, low 2), a warning half, a failure nothing. Info and skipped checks don't count. Any failed high-severity check caps the grade at C, however high the score. Accepted risks are scored as the failures or warnings they are.
 
 A grade describes the tests run at the time shown. It is not a guarantee that no vulnerabilities exist.
 
@@ -225,6 +316,7 @@ A grade describes the tests run at the time shown. It is not a guarantee that no
 
 - Behaviour inside your tools (SSRF, injection, authorization per record) needs a code review or a guided test; `mcpready` flags the parameters to look at (MCP-L08).
 - Token audience validation is only proven when you supply `--foreign-token`.
+- Each finding carries a confidence level. Medium and low confidence findings (for example pattern-based tool-poisoning detection) should be confirmed by a person before you act on them.
 - Text-pattern checks catch common tool-poisoning phrasing, not every possible wording.
 - `mcpready local` knows the advisories listed in `src/local/packages.js`; it is not a full vulnerability database.
 - Network exposure is detected by connecting to this computer's own network addresses, so a firewall that blocks other devices may still let the check through.
@@ -232,7 +324,8 @@ A grade describes the tests run at the time shown. It is not a guarantee that no
 ## Development
 
 ```bash
-npm test          # 25 tests: demo servers, a fake risky home folder, parsers and the CLI
+npm test             # 34 tests: demo servers, a fake risky home folder, parsers, policies, reports and the CLI
+npm run demo:report  # sample HTML evidence reports in mcpready-demo/
 ```
 
 ## License

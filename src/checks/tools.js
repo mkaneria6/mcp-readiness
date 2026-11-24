@@ -4,26 +4,31 @@
 import { MODERN_PROTOCOL } from '../version.js';
 
 export function checkProtocol(ctx, client) {
+  const hs = client.mode === 'modern'
+    ? [`server/discover answered with protocol ${MODERN_PROTOCOL}${client.supportedVersions?.length ? `; supportedVersions: ${JSON.stringify(client.supportedVersions)}` : ''}`]
+    : [`server/discover not answered; initialize negotiated protocolVersion ${JSON.stringify(client.protocolVersion)}`];
   if (client.mode === 'modern') {
-    ctx.results.add('MCP-P01', 'pass', `Speaks ${MODERN_PROTOCOL} (stateless; answered server/discover).`);
+    ctx.results.add('MCP-P01', 'pass', `Speaks ${MODERN_PROTOCOL} (stateless; answered server/discover).`, { evidence: hs });
   } else {
-    ctx.results.add('MCP-P01', 'warn', `Speaks ${client.protocolVersion || 'an older revision'} via the initialize handshake. 2026-07-28 removed initialize and sessions, so updated clients cannot connect.`);
+    ctx.results.add('MCP-P01', 'warn', `Speaks ${client.protocolVersion || 'an older revision'} via the initialize handshake. 2026-07-28 removed initialize and sessions, so updated clients cannot connect.`, { evidence: hs });
   }
   const info = client.serverInfo;
-  if (info?.name && info?.version) ctx.results.add('MCP-P02', 'pass', `${info.name} ${info.version}`);
-  else if (info?.name) ctx.results.add('MCP-P02', 'warn', `serverInfo has a name (${info.name}) but no version.`);
-  else ctx.results.add('MCP-P02', 'warn', 'Server does not return serverInfo.');
+  const ev = [`serverInfo: ${JSON.stringify(info ?? null)}`];
+  if (info?.name && info?.version) ctx.results.add('MCP-P02', 'pass', `${info.name} ${info.version}`, { evidence: ev });
+  else if (info?.name) ctx.results.add('MCP-P02', 'warn', `serverInfo has a name (${info.name}) but no version.`, { evidence: ev });
+  else ctx.results.add('MCP-P02', 'warn', 'Server does not return serverInfo.', { evidence: ev });
 }
 
 export async function checkUnknownMethod(ctx, client) {
   const r = await client.send('mcpready/does-not-exist', {});
   const err = r.message?.error;
   const leak = findLeak(JSON.stringify(r.message ?? r.text ?? ''));
-  if (!r.ok) ctx.results.add('MCP-P03', 'warn', `No response to an unknown method (${r.error}).`);
-  else if (leak) ctx.results.add('MCP-P03', 'fail', `Error response leaks internals: ${leak}`);
-  else if (err?.code === -32601) ctx.results.add('MCP-P03', 'pass', 'Returned -32601 method not found.');
-  else if (err) ctx.results.add('MCP-P03', 'warn', `Returned error code ${err.code} instead of -32601.`);
-  else ctx.results.add('MCP-P03', 'warn', 'Unknown method did not return a JSON-RPC error.');
+  const evP = [`Called JSON-RPC method "mcpready/does-not-exist" → ${r.ok ? (err ? `error code ${err.code}: ${String(err.message || '').slice(0, 120).replace(/\s+/g, ' ')}` : 'no error object') : r.error}`];
+  if (!r.ok) ctx.results.add('MCP-P03', 'warn', `No response to an unknown method (${r.error}).`, { evidence: evP });
+  else if (leak) ctx.results.add('MCP-P03', 'fail', `Error response leaks internals: ${leak}`, { evidence: evP });
+  else if (err?.code === -32601) ctx.results.add('MCP-P03', 'pass', 'Returned -32601 method not found.', { evidence: evP });
+  else if (err) ctx.results.add('MCP-P03', 'warn', `Returned error code ${err.code} instead of -32601.`, { evidence: evP });
+  else ctx.results.add('MCP-P03', 'warn', 'Unknown method did not return a JSON-RPC error.', { evidence: evP });
 }
 
 // ── Tool definitions ──────────────────────────────────────────────────────

@@ -7,17 +7,17 @@ import { getJson, httpRequest, parseWwwAuthenticate, isLocalhost, canonicalUri }
 export function checkTransport(ctx, url, firstResponse) {
   const u = new URL(url);
   if (u.protocol === 'https:') {
-    ctx.results.add('MCP-T01', 'pass', 'Endpoint uses HTTPS.');
+    ctx.results.add('MCP-T01', 'pass', 'Endpoint uses HTTPS.', { evidence: [`Endpoint: ${url}`] });
   } else if (isLocalhost(url)) {
-    ctx.results.add('MCP-T01', 'info', 'Plain HTTP on localhost: fine for development, but production must use HTTPS.');
+    ctx.results.add('MCP-T01', 'info', 'Plain HTTP on localhost: fine for development, but production must use HTTPS.', { evidence: [`Endpoint: ${url}`] });
   } else {
-    ctx.results.add('MCP-T01', 'fail', `Endpoint uses ${u.protocol.replace(':', '').toUpperCase()} on a non-local host. Tokens and data travel in clear text.`);
+    ctx.results.add('MCP-T01', 'fail', `Endpoint uses ${u.protocol.replace(':', '').toUpperCase()} on a non-local host. Tokens and data travel in clear text.`, { evidence: [`Endpoint: ${url}`] });
   }
 
   if (u.protocol === 'https:' && firstResponse?.ok) {
     const hsts = firstResponse.headers.get('strict-transport-security');
-    if (hsts) ctx.results.add('MCP-T02', 'pass', `Strict-Transport-Security: ${hsts}`);
-    else ctx.results.add('MCP-T02', 'warn', 'No Strict-Transport-Security header on the MCP endpoint.');
+    if (hsts) ctx.results.add('MCP-T02', 'pass', `Strict-Transport-Security: ${hsts}`, { evidence: [`Response header Strict-Transport-Security: ${hsts}`] });
+    else ctx.results.add('MCP-T02', 'warn', 'No Strict-Transport-Security header on the MCP endpoint.', { evidence: [`POST ${url} → HTTP ${firstResponse.status}; Strict-Transport-Security header absent`] });
   } else {
     ctx.results.add('MCP-T02', 'skip', 'Only applies to HTTPS endpoints.');
   }
@@ -27,6 +27,11 @@ export function checkTransport(ctx, url, firstResponse) {
 export async function checkAuthorization(ctx, url, connectResult, toolsSeen) {
   const res = connectResult.response;
   const authRequired = Boolean(connectResult.authRequired);
+  const wwwAuth = res?.headers?.get?.('www-authenticate');
+  const probeEv = [
+    `POST ${url} (MCP request, no credentials) → HTTP ${res?.status ?? 'no response'}`,
+    ...(authRequired ? [`WWW-Authenticate: ${wwwAuth || '(absent)'}`] : connectResult.connected ? ['Server answered the MCP request without credentials'] : []),
+  ];
   ctx.authRequired = authRequired;
 
   if (!authRequired) {
@@ -38,12 +43,12 @@ export async function checkAuthorization(ctx, url, connectResult, toolsSeen) {
       const unknown = (toolsSeen || []).filter((t) => !writes.includes(t) && t.annotations?.readOnlyHint !== true);
       if (writes.length) {
         ctx.results.add('MCP-A01', 'fail', `Server accepts requests with no credentials and exposes ${writes.length} tool(s) that can change data.`,
-          { details: writes.slice(0, 10).map((t) => t.name) });
+          { evidence: probeEv, details: writes.slice(0, 10).map((t) => t.name) });
       } else if (unknown.length) {
         ctx.results.add('MCP-A01', 'warn', `Server accepts requests with no credentials. ${unknown.length} tool(s) are not labelled read-only, so a reviewer cannot confirm nothing changes. Fine for a public read-only server once labelled.`,
-          { details: unknown.slice(0, 10).map((t) => t.name) });
+          { evidence: probeEv, details: unknown.slice(0, 10).map((t) => t.name) });
       } else {
-        ctx.results.add('MCP-A01', 'warn', 'Server accepts requests with no credentials. Fine for a public read-only server; otherwise require OAuth.');
+        ctx.results.add('MCP-A01', 'warn', 'Server accepts requests with no credentials. Fine for a public read-only server; otherwise require OAuth.', { evidence: probeEv });
       }
     }
     // Still look for metadata: some servers allow anonymous discovery but publish PRM.
@@ -53,26 +58,26 @@ export async function checkAuthorization(ctx, url, connectResult, toolsSeen) {
     return;
   }
 
-  ctx.results.add('MCP-A01', 'pass', `Unauthenticated request was refused with HTTP ${res.status}.`);
+  ctx.results.add('MCP-A01', 'pass', `Unauthenticated request was refused with HTTP ${res.status}.`, { evidence: probeEv });
 
   const header = res.headers.get('www-authenticate');
   const challenge = parseWwwAuthenticate(header);
   if (res.status === 401 && challenge && /^bearer$/i.test(challenge.scheme) && challenge.params.resource_metadata) {
-    ctx.results.add('MCP-A02', 'pass', `Challenge points to ${challenge.params.resource_metadata}`);
+    ctx.results.add('MCP-A02', 'pass', `Challenge points to ${challenge.params.resource_metadata}`, { evidence: probeEv });
   } else if (res.status === 401 && challenge && /^bearer$/i.test(challenge.scheme)) {
-    ctx.results.add('MCP-A02', 'warn', 'Bearer challenge has no resource_metadata parameter; clients must fall back to well-known discovery.');
+    ctx.results.add('MCP-A02', 'warn', 'Bearer challenge has no resource_metadata parameter; clients must fall back to well-known discovery.', { evidence: probeEv });
   } else if (res.status === 401) {
-    ctx.results.add('MCP-A02', 'fail', header ? `WWW-Authenticate is not a Bearer challenge: "${header.slice(0, 120)}"` : '401 response has no WWW-Authenticate header.');
+    ctx.results.add('MCP-A02', 'fail', header ? `WWW-Authenticate is not a Bearer challenge: "${header.slice(0, 120)}"` : '401 response has no WWW-Authenticate header.', { evidence: probeEv });
   } else {
-    ctx.results.add('MCP-A02', 'fail', `Server answered HTTP ${res.status} instead of 401 to a request without credentials.`);
+    ctx.results.add('MCP-A02', 'fail', `Server answered HTTP ${res.status} instead of 401 to a request without credentials.`, { evidence: probeEv });
   }
 
-  if (challenge?.params.scope) ctx.results.add('MCP-A03', 'pass', `Challenge requests scope "${challenge.params.scope}".`);
-  else ctx.results.add('MCP-A03', 'warn', 'Challenge does not name the required scope.');
+  if (challenge?.params.scope) ctx.results.add('MCP-A03', 'pass', `Challenge requests scope "${challenge.params.scope}".`, { evidence: probeEv });
+  else ctx.results.add('MCP-A03', 'warn', 'Challenge does not name the required scope.', { evidence: probeEv });
 
   const prm = await discoverPrm(ctx, url, challenge?.params.resource_metadata);
   if (!prm) {
-    ctx.results.add('MCP-A04', 'fail', 'No Protected Resource Metadata found at the challenge URL or the well-known locations.');
+    ctx.results.add('MCP-A04', 'fail', 'No Protected Resource Metadata found at the challenge URL or the well-known locations.', { evidence: ctx.trace.filter((t) => t.includes('oauth-protected-resource')) });
     for (const id of ['MCP-A05', 'MCP-A06', 'MCP-A07', 'MCP-A08', 'MCP-A09', 'MCP-A10', 'MCP-A11', 'MCP-A12']) {
       ctx.results.add(id, 'skip', 'Needs Protected Resource Metadata.');
     }
@@ -107,12 +112,18 @@ async function discoverPrm(ctx, url, challengeUrl) {
 
 async function checkPrmAndAs(ctx, url, prm) {
   const doc = prm.doc;
+  const prmEv = [
+    `GET ${prm.url} → HTTP 200 (found via ${prm.via})`,
+    `resource: ${JSON.stringify(doc.resource ?? null)}`,
+    `authorization_servers: ${JSON.stringify(doc.authorization_servers ?? null)}`,
+    `scopes_supported: ${JSON.stringify(doc.scopes_supported ?? null)}`,
+  ];
   const servers = Array.isArray(doc.authorization_servers) ? doc.authorization_servers : [];
   if (doc.resource && servers.length) {
-    ctx.results.add('MCP-A04', 'pass', `Found via ${prm.via}: ${prm.url}`);
+    ctx.results.add('MCP-A04', 'pass', `Found via ${prm.via}: ${prm.url}`, { evidence: prmEv });
   } else {
     const missing = [!doc.resource && '`resource`', !servers.length && '`authorization_servers`'].filter(Boolean).join(' and ');
-    ctx.results.add('MCP-A04', 'fail', `Metadata at ${prm.url} is missing ${missing}.`);
+    ctx.results.add('MCP-A04', 'fail', `Metadata at ${prm.url} is missing ${missing}.`, { evidence: prmEv });
   }
 
   // A05: audience binding
@@ -122,18 +133,18 @@ async function checkPrmAndAs(ctx, url, prm) {
     const endpoint = canonicalUri(url);
     const origin = canonicalUri(new URL(url).origin);
     const derived = derivedResourceFromWellKnown(prm.url);
-    if (!res) ctx.results.add('MCP-A05', 'fail', `\`resource\` is not a valid absolute URI: ${doc.resource}`);
-    else if (res === endpoint || (derived && res === derived)) ctx.results.add('MCP-A05', 'pass', `resource = ${doc.resource}`);
-    else if (res === origin) ctx.results.add('MCP-A05', 'warn', `resource is the bare origin (${doc.resource}) but the endpoint is ${url}. Strict RFC 9728 clients will reject the mismatch.`);
-    else if (new URL(doc.resource).host.toLowerCase() !== new URL(url).host.toLowerCase()) ctx.results.add('MCP-A05', 'fail', `resource (${doc.resource}) names a different host than the endpoint (${url}).`);
-    else ctx.results.add('MCP-A05', 'warn', `resource (${doc.resource}) does not match the endpoint (${url}).`);
+    if (!res) ctx.results.add('MCP-A05', 'fail', `\`resource\` is not a valid absolute URI: ${doc.resource}`, { evidence: prmEv });
+    else if (res === endpoint || (derived && res === derived)) ctx.results.add('MCP-A05', 'pass', `resource = ${doc.resource}`, { evidence: prmEv });
+    else if (res === origin) ctx.results.add('MCP-A05', 'warn', `resource is the bare origin (${doc.resource}) but the endpoint is ${url}. Strict RFC 9728 clients will reject the mismatch.`, { evidence: prmEv });
+    else if (new URL(doc.resource).host.toLowerCase() !== new URL(url).host.toLowerCase()) ctx.results.add('MCP-A05', 'fail', `resource (${doc.resource}) names a different host than the endpoint (${url}).`, { evidence: prmEv });
+    else ctx.results.add('MCP-A05', 'warn', `resource (${doc.resource}) does not match the endpoint (${url}).`, { evidence: prmEv });
   } else {
     ctx.results.add('MCP-A05', 'skip', 'Metadata has no resource field.');
   }
 
   const scopes = Array.isArray(doc.scopes_supported) ? doc.scopes_supported : [];
-  if (scopes.includes('offline_access')) ctx.results.add('MCP-A06', 'warn', 'scopes_supported includes offline_access.');
-  else ctx.results.add('MCP-A06', 'pass', scopes.length ? `scopes_supported: ${scopes.join(', ')}` : 'No scopes_supported listed.');
+  if (scopes.includes('offline_access')) ctx.results.add('MCP-A06', 'warn', 'scopes_supported includes offline_access.', { evidence: prmEv });
+  else ctx.results.add('MCP-A06', 'pass', scopes.length ? `scopes_supported: ${scopes.join(', ')}` : 'No scopes_supported listed.', { evidence: prmEv });
 
   if (!servers.length) {
     for (const id of ['MCP-A07', 'MCP-A08', 'MCP-A09', 'MCP-A10', 'MCP-A11', 'MCP-A12']) ctx.results.add(id, 'skip', 'No authorization server listed.');
@@ -143,34 +154,39 @@ async function checkPrmAndAs(ctx, url, prm) {
   const issuer = servers[0];
   const as = await discoverAs(ctx, issuer);
   if (!as) {
-    ctx.results.add('MCP-A07', 'fail', `No RFC 8414 or OpenID Connect metadata found for ${issuer}.`);
+    ctx.results.add('MCP-A07', 'fail', `No RFC 8414 or OpenID Connect metadata found for ${issuer}.`, { evidence: ctx.trace.filter((t) => /oauth-authorization-server|openid-configuration/.test(t)) });
     for (const id of ['MCP-A08', 'MCP-A09', 'MCP-A10', 'MCP-A11', 'MCP-A12']) ctx.results.add(id, 'skip', 'Needs authorization server metadata.');
     return;
   }
-  ctx.results.add('MCP-A07', 'pass', `${as.kind} metadata at ${as.url}`);
   const m = as.doc;
+  const asEv = [
+    `GET ${as.url} → HTTP 200`,
+    ...['issuer', 'authorization_endpoint', 'token_endpoint', 'code_challenge_methods_supported', 'client_id_metadata_document_supported', 'registration_endpoint', 'authorization_response_iss_parameter_supported']
+      .map((k) => `${k}: ${JSON.stringify(m[k] ?? null)}`),
+  ];
+  ctx.results.add('MCP-A07', 'pass', `${as.kind} metadata at ${as.url}`, { evidence: asEv });
 
   const pkce = Array.isArray(m.code_challenge_methods_supported) ? m.code_challenge_methods_supported : null;
-  if (pkce?.includes('S256')) ctx.results.add('MCP-A08', 'pass', `code_challenge_methods_supported: ${pkce.join(', ')}`);
-  else if (pkce) ctx.results.add('MCP-A08', 'fail', `S256 is not listed (found: ${pkce.join(', ') || 'none'}).`);
-  else ctx.results.add('MCP-A08', 'fail', 'code_challenge_methods_supported is absent, so MCP clients must refuse to connect.');
+  if (pkce?.includes('S256')) ctx.results.add('MCP-A08', 'pass', `code_challenge_methods_supported: ${pkce.join(', ')}`, { evidence: asEv });
+  else if (pkce) ctx.results.add('MCP-A08', 'fail', `S256 is not listed (found: ${pkce.join(', ') || 'none'}).`, { evidence: asEv });
+  else ctx.results.add('MCP-A08', 'fail', 'code_challenge_methods_supported is absent, so MCP clients must refuse to connect.', { evidence: asEv });
 
-  if (m.client_id_metadata_document_supported === true) ctx.results.add('MCP-A09', 'pass', 'Client ID Metadata Documents supported.');
-  else if (m.registration_endpoint) ctx.results.add('MCP-A09', 'warn', 'Only Dynamic Client Registration is offered, which 2026-07-28 deprecates.');
-  else ctx.results.add('MCP-A09', 'warn', 'Neither CIMD nor DCR is advertised; only pre-registered clients can connect.');
+  if (m.client_id_metadata_document_supported === true) ctx.results.add('MCP-A09', 'pass', 'Client ID Metadata Documents supported.', { evidence: asEv });
+  else if (m.registration_endpoint) ctx.results.add('MCP-A09', 'warn', 'Only Dynamic Client Registration is offered, which 2026-07-28 deprecates.', { evidence: asEv });
+  else ctx.results.add('MCP-A09', 'warn', 'Neither CIMD nor DCR is advertised; only pre-registered clients can connect.', { evidence: asEv });
 
-  if (m.authorization_response_iss_parameter_supported === true) ctx.results.add('MCP-A10', 'pass', 'authorization_response_iss_parameter_supported: true');
-  else ctx.results.add('MCP-A10', 'warn', 'Authorization server does not advertise RFC 9207 issuer identification.');
+  if (m.authorization_response_iss_parameter_supported === true) ctx.results.add('MCP-A10', 'pass', 'authorization_response_iss_parameter_supported: true', { evidence: asEv });
+  else ctx.results.add('MCP-A10', 'warn', 'Authorization server does not advertise RFC 9207 issuer identification.', { evidence: asEv });
 
   const endpoints = { issuer: m.issuer, authorization_endpoint: m.authorization_endpoint, token_endpoint: m.token_endpoint };
   const insecure = Object.entries(endpoints).filter(([, v]) => typeof v === 'string' && !v.startsWith('https://') && !isLocalhost(v));
   const missing = Object.entries(endpoints).filter(([, v]) => !v).map(([k]) => k);
-  if (insecure.length) ctx.results.add('MCP-A11', 'fail', `Not HTTPS: ${insecure.map(([k, v]) => `${k}=${v}`).join(', ')}`);
-  else if (missing.length) ctx.results.add('MCP-A11', 'warn', `Metadata is missing ${missing.join(', ')}.`);
-  else ctx.results.add('MCP-A11', 'pass', 'Issuer, authorization and token endpoints use HTTPS.');
+  if (insecure.length) ctx.results.add('MCP-A11', 'fail', `Not HTTPS: ${insecure.map(([k, v]) => `${k}=${v}`).join(', ')}`, { evidence: asEv });
+  else if (missing.length) ctx.results.add('MCP-A11', 'warn', `Metadata is missing ${missing.join(', ')}.`, { evidence: asEv });
+  else ctx.results.add('MCP-A11', 'pass', 'Issuer, authorization and token endpoints use HTTPS.', { evidence: asEv });
 
-  if (m.issuer && stripSlash(m.issuer) === stripSlash(issuer)) ctx.results.add('MCP-A12', 'pass', `issuer = ${m.issuer}`);
-  else ctx.results.add('MCP-A12', 'fail', `Metadata issuer (${m.issuer || 'missing'}) differs from the advertised authorization server (${issuer}).`);
+  if (m.issuer && stripSlash(m.issuer) === stripSlash(issuer)) ctx.results.add('MCP-A12', 'pass', `issuer = ${m.issuer}`, { evidence: asEv });
+  else ctx.results.add('MCP-A12', 'fail', `Metadata issuer (${m.issuer || 'missing'}) differs from the advertised authorization server (${issuer}).`, { evidence: asEv });
 }
 
 function stripSlash(s) {
@@ -218,8 +234,8 @@ export async function checkSecurityTxt(ctx, url) {
   ctx.trace.push(`GET ${origin}/.well-known/security.txt → ${r.ok ? r.status : r.error}`);
   if (r.ok && r.status === 200 && /^\s*contact\s*:/im.test(r.text)) {
     const contact = r.text.match(/^\s*contact\s*:\s*(.+)$/im)[1].trim();
-    ctx.results.add('MCP-O01', 'pass', `Contact: ${contact}`);
+    ctx.results.add('MCP-O01', 'pass', `Contact: ${contact}`, { evidence: [`GET ${origin}/.well-known/security.txt → HTTP 200`, `Contact: ${contact}`] });
   } else {
-    ctx.results.add('MCP-O01', 'warn', `No security.txt with a Contact line at ${origin}/.well-known/security.txt.`);
+    ctx.results.add('MCP-O01', 'warn', `No security.txt with a Contact line at ${origin}/.well-known/security.txt.`, { evidence: [`GET ${origin}/.well-known/security.txt → ${r.ok ? `HTTP ${r.status}` : r.error}`] });
   }
 }

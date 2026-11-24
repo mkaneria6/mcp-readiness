@@ -14,7 +14,9 @@ export function renderSlack(report) {
     if (meta.listeners) bits.push(`${meta.listeners.length} local listener(s)`);
     lines.push(`Scanned ${bits.join(' · ')}`);
   }
-  lines.push(`:red_circle: ${score.counts.fail} failed   :large_yellow_circle: ${score.counts.warn} warnings   :white_check_mark: ${score.counts.pass} passed`);
+  lines.push(`:red_circle: ${score.counts.fail} failed   :large_yellow_circle: ${score.counts.warn} warnings   :white_check_mark: ${score.counts.pass} passed${score.counts.accepted ? `   :large_purple_circle: ${score.counts.accepted} accepted` : ''}`);
+  if (report.gate) lines.push(`Policy *${report.gate.policy}*: ${report.gate.decision === 'PASS' ? ':white_check_mark: *PASS*' : `:no_entry: *FAIL* (${report.gate.reasons.length} reason${report.gate.reasons.length === 1 ? '' : 's'})`}`);
+  if (report.diff) lines.push(`Since ${report.diff.baselineReportId || 'the baseline'}: grade ${report.diff.gradeFrom} → ${report.diff.gradeTo}, ${report.diff.newFindings.length} new, ${report.diff.resolved.length} resolved`);
 
   const issues = results.filter((r) => r.status === 'fail' || r.status === 'warn')
     .sort((a, b) => (a.status === b.status ? SEV_RANK[a.severity] - SEV_RANK[b.severity] : a.status === 'fail' ? -1 : 1));
@@ -32,6 +34,6 @@ export function renderSlack(report) {
     lines.push('Nothing to fix. :tada:');
   }
   lines.push('');
-  lines.push(`_${meta.tool}${meta.kind === 'local' && !meta.connected ? ' · scanned locally, nothing left this computer' : ''}_`);
+  lines.push(`_${meta.tool}${meta.reportId ? ` · ${meta.reportId}` : ''}${meta.kind === 'local' && !meta.connected ? ' · scanned locally, nothing left this computer' : ''}_`);
   return lines.join('\n');
 }

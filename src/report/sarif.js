@@ -1,7 +1,9 @@
 import { CHECKS } from '../checks/registry.js';
 import { VERSION } from '../version.js';
 
-const LEVEL = { fail: 'error', warn: 'warning', info: 'note' };
+import { MAPPING } from '../checks/frameworks.js';
+
+const LEVEL = { fail: 'error', warn: 'warning', info: 'note', accepted: 'warning' };
 
 // SARIF 2.1.0 for GitHub code scanning. Findings with a file location
 // (repository checks) point at that file; server findings point at the
@@ -16,7 +18,8 @@ export function renderSarif(report, { anchorPath = 'mcp-tools.lock.json' } = {})
     help: { text: `${c.fix}\n\nReference: ${c.ref}`, markdown: `${c.fix}\n\n[Reference](${c.ref})` },
     properties: {
       category: c.category,
-      tags: ['security', 'mcp', c.category.toLowerCase()],
+      tags: ['security', 'mcp', c.category.toLowerCase(), ...(MAPPING[c.id]?.owasp || []).map((o) => `owasp-${o.toLowerCase()}`), ...(MAPPING[c.id]?.nist || []).map((n) => `nist-${n.toLowerCase()}`)],
+      precision: { high: 'high', medium: 'medium', low: 'low' }[MAPPING[c.id]?.confidence || 'medium'],
       'security-severity': { high: '8.0', medium: '5.5', low: '3.0', info: '1.0' }[c.severity],
     },
     defaultConfiguration: { level: c.severity === 'high' ? 'error' : c.severity === 'info' ? 'note' : 'warning' },
@@ -35,6 +38,8 @@ export function renderSarif(report, { anchorPath = 'mcp-tools.lock.json' } = {})
       message: { text: `${r.message}${report.meta.target ? ` [${report.meta.target}]` : ''}${detail}` },
       locations: locs,
       partialFingerprints: { 'mcpready/v1': `${r.id}:${report.meta.target || report.meta.repo}` },
+      ...(r.status === 'accepted' ? { suppressions: [{ kind: 'external', status: 'accepted', justification: `${r.acceptance.reason} (owner ${r.acceptance.owner}, expires ${r.acceptance.expires})` }] } : {}),
+      properties: { confidence: r.confidence },
     });
   }
 

@@ -1,6 +1,8 @@
 import { CATEGORY_ORDER } from '../checks/registry.js';
 
-const ICON = { pass: '✅ Pass', fail: '❌ Fail', warn: '⚠️ Warning', info: 'ℹ️ Info', skip: '— Skipped' };
+import { OWASP_MCP, NIST } from '../checks/frameworks.js';
+
+const ICON = { pass: '✅ Pass', fail: '❌ Fail', warn: '⚠️ Warning', info: 'ℹ️ Info', skip: '— Skipped', accepted: '◆ Risk accepted' };
 const esc = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 // Inline code that survives backticks inside the text.
 const code = (s) => {
@@ -24,14 +26,41 @@ export function renderMarkdown(report) {
   if (meta.toolCount !== null) lines.push(`| Tools | ${meta.toolCount} |`);
   lines.push(`| Tests | ${meta.active ? 'passive + active' : 'passive only'} |`);
   lines.push(`| Scanned | ${meta.finishedAt} with ${meta.tool} |`);
+  if (meta.reportId) lines.push(`| Report ID | \`${meta.reportId}\` |`);
   lines.push('');
+  if (report.gate) {
+    const g = report.gate;
+    lines.push(`## Policy decision: ${g.decision === 'PASS' ? '✅ PASS' : '❌ FAIL'}`);
+    lines.push('');
+    lines.push(`Policy: ${g.policy}`);
+    if (g.reasons.length) { lines.push(''); for (const r of g.reasons) lines.push(`- ${r}`); }
+    if (g.accepted.length || g.expired.length) {
+      lines.push('');
+      lines.push('| Accepted risk | Reason | Owner | Expires | State |');
+      lines.push('| --- | --- | --- | --- | --- |');
+      for (const a of g.accepted) lines.push(`| ${a.check} ${esc(a.title)} | ${esc(a.reason)} | ${esc(a.approvedBy || a.owner)} | ${a.expires} | Active |`);
+      for (const a of g.expired) lines.push(`| ${a.check} ${esc(a.title)} | ${esc(a.reason)} | ${esc(a.approvedBy || a.owner)} | ${a.expires} | Expired |`);
+    }
+    lines.push('');
+  }
+  if (report.diff) {
+    const d = report.diff;
+    lines.push('## Changes since the baseline');
+    lines.push('');
+    lines.push(`Compared with ${d.baselineReportId || d.baselineFile}${d.baselineDate ? ` (${d.baselineDate.slice(0, 10)})` : ''}: grade ${d.gradeFrom} → ${d.gradeTo}, **${d.newFindings.length} new**, ${d.resolved.length} resolved, ${d.unchanged} unchanged.`);
+    for (const f of d.newFindings.slice(0, 20)) lines.push(`- ➕ ${f.id} (${f.severity}): ${code(f.detail)}`);
+    for (const f of d.resolved.slice(0, 20)) lines.push(`- ➖ ${f.id}: ${code(f.detail)}`);
+    lines.push('');
+  }
 
-  const issues = results.filter((r) => r.status === 'fail' || r.status === 'warn');
+  const issues = results.filter((r) => r.status === 'fail' || r.status === 'warn' || r.status === 'accepted');
   if (issues.length) {
     lines.push('## What to fix');
     lines.push('');
-    for (const r of issues.sort((a, b) => (a.status === b.status ? 0 : a.status === 'fail' ? -1 : 1))) {
-      lines.push(`### ${r.status === 'fail' ? '❌' : '⚠️'} ${r.title} (${r.id}, ${r.severity})`);
+    const rank = { fail: 0, warn: 1, accepted: 2 };
+    const sev = { high: 0, medium: 1, low: 2, info: 3 };
+    for (const r of issues.sort((a, b) => rank[a.status] - rank[b.status] || sev[a.severity] - sev[b.severity])) {
+      lines.push(`### ${r.status === 'fail' ? '❌' : r.status === 'accepted' ? '◆' : '⚠️'} ${r.title} (${r.id}, ${r.severity})`);
       lines.push('');
       lines.push(r.message);
       if (r.details.length) {
@@ -39,8 +68,20 @@ export function renderMarkdown(report) {
         for (const d of r.details.slice(0, 20)) lines.push(`- ${code(d)}`);
         if (r.details.length > 20) lines.push(`- …and ${r.details.length - 20} more`);
       }
+      if (r.evidence?.length) {
+        lines.push('');
+        lines.push('**Observed:**');
+        for (const e of r.evidence) lines.push(`- ${code(e)}`);
+      }
       lines.push('');
       lines.push(`**Fix:** ${r.fix}  `);
+      lines.push(`**Confidence:** ${r.confidence}${r.limits ? ` · **Limits:** ${r.limits}` : ''}  `);
+      const fw = [
+        ...r.frameworks.owasp.map((o) => `OWASP ${o} ${OWASP_MCP.items[o]}`),
+        ...r.frameworks.nsa.map((n) => `NSA “${n}”`),
+        ...r.frameworks.nist.map((c) => `NIST ${c} ${NIST.controls[c]}`),
+      ];
+      if (fw.length) lines.push(`**Related requirements:** ${fw.join('; ')}  `);
       lines.push(`**Reference:** ${r.ref}`);
       lines.push('');
     }
