@@ -242,6 +242,16 @@ test('parsers and helpers', () => {
   assert.equal(advisoriesFor(launchedPackage('npx', ['@modelcontextprotocol/inspector@0.14.0'])).length, 1);
   assert.equal(findSecretsInValue('${env:TOKEN}', 'TOKEN').length, 0);
   assert.equal(findSecretsInValue('your-api-key-here', 'API_KEY').length, 0);
+  // File paths name where a secret lives; they are not secrets.
+  for (const p of ['C:\\Users\\me\\.gmail-mcp\\gcp-oauth.keys.json', '/Users/me/.gmail-mcp/credentials.json',
+    '~/.config/gcloud/application_default_credentials.json', './secrets/service-account.json',
+    '\\\\fileserver\\share\\oauth-token.json', 'file:///home/me/.keys/token.json']) {
+    assert.equal(findSecretsInValue(p, 'GMAIL_CREDENTIALS_PATH').length, 0, p);
+  }
+  // Real secrets are still caught, including base64 that starts with "/" and a key file's contents.
+  assert.equal(findSecretsInValue('/k9Qz+Xv3/Lm8Rt2Wp7Ys4Nb6=', 'API_KEY').length, 1);
+  assert.equal(findSecretsInValue('Zq8vN3xR7mL2pK9wT4bY6cJ1', 'OAUTH_TOKEN').length, 1);
+  assert.equal(findSecretsInValue('sk-ant-abcdefghijklmnopqrstuvwxyz123', 'KEY_PATH')[0].label, 'Anthropic API key');
   assert.equal(mask(GH).startsWith('ghp_••••'), true);
 });
 

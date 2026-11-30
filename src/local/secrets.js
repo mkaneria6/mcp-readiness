@@ -25,6 +25,14 @@ export const SIGNATURES = [
 const SENSITIVE_NAME = /(key|token|secret|passw(or)?d|pwd|auth|credential|bearer|cookie|session|private)/i;
 const INTERPOLATED = /\$\{[^}]+\}|\$env:|\$[A-Z_][A-Z0-9_]*\b|%[A-Z_][A-Z0-9_]*%|\{\{[^}]+\}\}/;
 const PLACEHOLDER = /^(<.*>|your[_ -]?.*|x{4,}|\*{3,}|changeme|replace[_ -]?me|todo|example.*|placeholder|dummy|test|none|null|true|false)$/i;
+// A file path (e.g. GMAIL_CREDENTIALS_PATH=~/.gmail-mcp/keys.json) says where a
+// secret lives; it is not the secret. Matches absolute, home, relative, Windows
+// drive, UNC and file:// paths with at least two segments. Base64 padding (+ =)
+// rules a value out, so a token that happens to start with "/" is still checked.
+const FILE_PATH = /^(?:file:\/\/|~|\.{1,2}|[A-Za-z]:|\\\\[^\\/]+)?[\\/](?:[^\\/]+[\\/])+[^\\/]*$/;
+export function looksLikePath(v) {
+  return FILE_PATH.test(v) && !/[+=]/.test(v);
+}
 
 export function entropy(s) {
   const freq = {};
@@ -52,7 +60,7 @@ export function findSecretsInValue(value, name = '') {
   if (hits.length) return hits;
   if (name && SENSITIVE_NAME.test(name) && !INTERPOLATED.test(value)) {
     const v = value.replace(/^(Bearer|Basic|Token)\s+/i, '').trim();
-    if (v.length >= 16 && !PLACEHOLDER.test(v) && !/\s/.test(v) && entropy(v) >= 3.5) {
+    if (v.length >= 16 && !PLACEHOLDER.test(v) && !/\s/.test(v) && !looksLikePath(v) && entropy(v) >= 3.5) {
       hits.push({ label: `high-entropy value in ${name}`, masked: mask(v) });
     }
   }
