@@ -241,6 +241,54 @@ mcpready verify report.json   # OK  MR-AB9698BF5E15: content matches its fingerp
 
 The fingerprint detects edits to the JSON. It is not a signature: it does not prove who ran the scan.
 
+## Client assessment reports
+
+The evidence report above is for engineers and security reviewers. When you assess a client's AI setup, `mcpready assess` builds the report the client reads: a scan, plus a person's decision on every flag, written in plain language.
+
+```bash
+# 1. Scan, keeping the JSON
+mcpready local --format json --output scan.json          # or: mcpready scan <url> --report json:scan.json
+
+# 2. Write a review file that lists every flag the scan raised
+mcpready init-review scan.json review.json
+
+# 3. Decide on each flag in review.json, then build the report
+mcpready assess scan.json --review review.json --output report.html --report json:assessment.json
+```
+
+For every flagged check the analyst records one verdict (see [examples/review.example.json](examples/review.example.json)):
+
+| Verdict | Needs | Appears in the report as |
+| --- | --- | --- |
+| `confirmed` | optional `priority` (with `priorityReason` if it differs from the suggestion), `owner`, `note` | a finding with a deadline |
+| `false_positive` | a `reason` that says why it is not a risk | "Reviewed and ruled out" |
+| `accepted` | `reason`, `owner`, `expires` (YYYY-MM-DD) | "Accepted risks" |
+
+To rule out only some lines of a finding (for example one file path flagged as a secret), add `"items": [{"match": "text from the line", "reason": "…"}]`. If every line is ruled out, the whole finding becomes a false alarm.
+
+Priorities are Critical (fix within 7 days), High (30), Medium (90) and Low (next planned release). The scanner suggests one from the check's severity and type; only a person can set Critical.
+
+**The report is refused until it is fit to send.** `assess` exits 1 and lists the problems if:
+
+- the client or assessor is missing, or still holds template text such as "Your Company Name" or `example.com`
+- any flag has no verdict
+- a false alarm or accepted risk has no real reason ("reviewed and found to be a false alarm" is not one)
+- a priority was changed without saying why, or an accepted risk has no owner or has expired
+- the scan JSON was edited after the scan
+
+Pass `--draft` to render anyway; drafts carry a DRAFT watermark and list what is missing.
+
+**What the client gets.** One HTML file with no external assets, built for three readers:
+
+- **Page 1, for decision-makers:** overall risk, then three answers: what could hurt you, how serious it is, what to do first. Counts by priority, and what is working well.
+- **Findings, for whoever gets things fixed:** most urgent first, each with what we found, why it matters, how to fix it and a fix-by date. Technical evidence for engineers is folded underneath.
+- **Live tracking on screen:** set each finding's status and owner, filter by priority or "not fixed yet", search, copy a finding as a ticket (Markdown for Jira or GitHub), and export progress as JSON for the retest. Progress stays in the viewer's browser; nothing is sent anywhere.
+- **Print or Save as PDF** gives a clean paper report: cover, executive summary, findings with evidence, remediation plan, method, standards coverage, what was not tested, and an integrity appendix.
+
+For a retest, pass the earlier assessment: `--previous assessment-old.json` marks each finding new or still open and lists what was fixed.
+
+`assessment.json` contains the full scan and every analyst decision under one fingerprint, so `mcpready verify assessment.json` proves neither was changed.
+
 ## Approval policy
 
 A policy file records what your organization requires before a server is connected to company data.

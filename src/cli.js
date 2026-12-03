@@ -22,6 +22,8 @@ import { renderSarif } from './report/sarif.js';
 import { exitCodeFor, score } from './score.js';
 import { CHECKS, CATEGORY_ORDER } from './checks/registry.js';
 import { VERSION } from './version.js';
+import { initReviewCommand, assessCommand } from './assess/cli-assess.js';
+import { isAssessment, verifyAssessment } from './assess/review.js';
 
 const HELP = `mcpready ${VERSION} — scan an MCP server for enterprise readiness
 
@@ -35,7 +37,17 @@ Usage
   mcpready frameworks                 Show which checks map to OWASP MCP Top 10, NSA and NIST
   mcpready profiles                   Show the deployment profiles and what each one changes
   mcpready init-policy [file]         Write a starter approval policy (mcpready.policy.json)
-  mcpready verify <report.json>       Check that a shared JSON report was not edited
+  mcpready verify <report.json>       Check that a shared JSON report or assessment was not edited
+
+Client assessments (scan, then a person reviews every flag, then a report)
+  mcpready init-review <scan.json> [review.json]
+                                      Write a review file listing every flag to decide on
+  mcpready assess <scan.json> --review <review.json>
+                                      Build the client report: plain-language findings,
+                                      remediation plan and live progress tracker (HTML)
+    --previous <assessment.json>      Show what was fixed since an earlier assessment
+    --draft                           Render even if the review is incomplete (watermarked)
+    --report json:<file>              Also save assessment.json (scan + decisions, fingerprinted)
 
 Options
   --token <token>          Access token for servers that require OAuth (use a test account)
@@ -126,6 +138,9 @@ export async function main(argv) {
         'fail-on-new': { type: 'boolean' },
         'prepared-for': { type: 'string' },
         assessor: { type: 'string' },
+        review: { type: 'string' },
+        previous: { type: 'string' },
+        draft: { type: 'boolean' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -180,10 +195,19 @@ export async function main(argv) {
     if (!url) { process.stderr.write('Usage: mcpready verify <report.json>\n'); return 2; }
     let doc;
     try { doc = JSON.parse(readFileSync(url, 'utf8')); } catch (e) { process.stderr.write(`mcpready: could not read ${url}: ${e.message}\n`); return 2; }
+    if (isAssessment(doc)) {
+      const v = verifyAssessment(doc);
+      process.stdout.write(v.ok ? `OK  ${doc.meta.assessmentId}: assessment and its scan ${doc.scan.meta.reportId} match their fingerprints.\n` : `MISMATCH  ${doc.meta?.assessmentId || url}: ${v.reason}.\n`);
+      return v.ok ? 0 : 1;
+    }
     const v = verifyReport(doc);
     process.stdout.write(v.ok ? `OK  ${doc.meta.reportId}: content matches its fingerprint.\n` : `MISMATCH  ${doc.meta?.reportId || url}: ${v.reason}.\n`);
     return v.ok ? 0 : 1;
   }
+  const out = (t) => process.stdout.write(t);
+  const errOut = (t) => process.stderr.write(t);
+  if (command === 'init-review') return initReviewCommand(positionals, out, errOut);
+  if (command === 'assess') return assessCommand(positionals, o, out, errOut);
   if (command !== 'scan' && command !== 'local') {
     process.stderr.write(`Unknown command "${command}".\n\n${HELP}`);
     return 2;

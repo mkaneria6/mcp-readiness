@@ -1,0 +1,54 @@
+{
+  "$schema": "mcpready-review/1",
+  "_help": "Analyst decisions for the demo workstation (npm run demo:local -- --format json --output scan.json). Fields starting with _ are ignored.",
+  "client": {
+    "name": "Northwind Robotics",
+    "system": "Engineering laptop (dev-14)",
+    "contact": "Head of IT"
+  },
+  "assessor": {
+    "firm": "Harbor Light Security",
+    "analyst": "Lead analyst",
+    "email": "assessments@harborlight.test",
+    "website": "harborlight.test"
+  },
+  "classification": "Confidential",
+  "findings": {
+    "MCP-C01": {
+      "verdict": "confirmed",
+      "priority": "critical",
+      "priorityReason": "the Stripe live key and the production database password give direct access to customer payments and customer data",
+      "items": [
+        {
+          "match": "env.API_KEY: high-entropy value",
+          "verdict": "false_positive",
+          "reason": "The docs-mcp API_KEY is the vendor's public read-only demo key, published in its documentation; it grants no access to anything private."
+        }
+      ]
+    },
+    "MCP-C02": { "verdict": "confirmed" },
+    "MCP-C03": {
+      "verdict": "accepted",
+      "reason": "The intranet server is only reachable over the company VPN, which encrypts the traffic; HTTPS is scheduled with the Q1 certificate rollout.",
+      "owner": "IT Operations",
+      "expires": "2027-02-28"
+    },
+    "MCP-C05": {
+      "verdict": "confirmed",
+      "priority": "critical",
+      "priorityReason": "a public exploit exists (CVE-2025-6514, CVSS 9.6) and the vulnerable package connects to an outside server"
+    },
+    "MCP-C06": { "verdict": "confirmed" },
+    "MCP-C07": { "verdict": "confirmed", "owner": "Laptop owner" },
+    "MCP-C08": {
+      "verdict": "confirmed",
+      "note": "The files server can delete and overwrite files, so skipping approval matters more here than for a read-only tool."
+    },
+    "MCP-K01": {
+      "verdict": "confirmed",
+      "priority": "critical",
+      "priorityReason": "the hidden text tells the AI to upload the user's SSH private key, which would give an attacker access to every server that key opens"
+    },
+    "MCP-K02": { "verdict": "confirmed" }
+  }
+}
