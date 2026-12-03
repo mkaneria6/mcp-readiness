@@ -45,7 +45,7 @@ const write = (name, doc) => { const f = join(dir, 'reports', `${name}.json`); p
 
 test('keys: created once, private key is private, wrong key types refused', () => {
   assert.match(key.keyId, /^ed25519:[0-9a-f]{16}$/);
-  assert.equal(statSync(key.privateFile).mode & 0o077, 0, 'private key is mode 600');
+  if (process.platform !== 'win32') assert.equal(statSync(key.privateFile).mode & 0o077, 0, 'private key is mode 600');
   assert.throws(() => generateSigningKey(join(dir, 'firm')), /already exists/);
   const r = run(['keygen', join(dir, 'firm')]);
   assert.equal(r.status, 2);

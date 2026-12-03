@@ -1,7 +1,7 @@
 {
   "name": "mcp-readiness",
-  "version": "0.4.0",
-  "description": "Local-first security checks for MCP, with no telemetry or external analysis service: scan an MCP server against the 2026-07-28 spec, NSA guidance and the OWASP MCP Top 10, or check every MCP server, secret and skill your AI tools use. Evidence reports, approval policies and change tracking. Zero dependencies.",
+  "version": "0.5.0",
+  "description": "Local-first MCP & AI-tool security scanner (zero telemetry, zero dependencies): audit MCP servers (tools, prompts, resources, OAuth) against the 2026-07-28 spec, NSA guidance & OWASP MCP Top 10, scan developer laptops & fleets for shadow MCP, and generate Ed25519-signed reports.",
   "type": "module",
   "bin": {
     "mcpready": "bin/mcpready.js"
@@ -35,7 +35,9 @@
     "owasp",
     "nist",
     "compliance",
-    "vendor-risk"
+    "vendor-risk",
+    "ai-security",
+    "shadow-ai"
   ],
   "license": "Apache-2.0",
   "repository": {

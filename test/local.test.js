@@ -221,7 +221,7 @@ test('slack, markdown and terminal output', () => {
   assert.match(md, /## Inventory/);
   const term = renderTerminal(report, { color: false });
   assert.match(term, /Inventory/);
-  assert.match(term, /Codex {2}~\/\.codex\/config\.toml/);
+  assert.match(term, /Codex {2}~[\\/]\.codex[\\/]config\.toml/);
   assert.match(term, /mcpready local --format slack/);
 });
 

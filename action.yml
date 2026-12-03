@@ -23,6 +23,19 @@ inputs:
     description: Run active tests (invalid tokens, untrusted Origin, malformed input). Only against servers you own.
     required: false
     default: "false"
+  foreign-token:
+    description: With active=true, a valid token issued for a different resource to prove audience validation (MCP-X02).
+    required: false
+  no-content:
+    description: Skip reading listed resource contents and prompt text (metadata lists are still checked).
+    required: false
+    default: "false"
+  sign-key:
+    description: Ed25519 private key (PEM contents from a GitHub secret, or a path to a .key file) to sign the JSON/HTML report.
+    required: false
+  signer:
+    description: Signer name recorded in the Ed25519 signature when sign-key is set.
+    required: false
   fail-on:
     description: Fail the job when a check fails at this severity or above (high, medium, low, info, none).
     required: false
@@ -75,6 +88,10 @@ runs:
         INPUT_REPO: ${{ inputs.repo }}
         INPUT_TOKEN: ${{ inputs.token }}
         INPUT_ACTIVE: ${{ inputs.active }}
+        INPUT_FOREIGN_TOKEN: ${{ inputs.foreign-token }}
+        INPUT_NO_CONTENT: ${{ inputs.no-content }}
+        INPUT_SIGN_KEY: ${{ inputs.sign-key }}
+        INPUT_SIGNER: ${{ inputs.signer }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_LOCK: ${{ inputs.lock }}
         INPUT_PROFILE: ${{ inputs.profile }}
@@ -90,6 +107,21 @@ runs:
         [ -n "$INPUT_REPO" ] && args+=(--repo "$INPUT_REPO")
         [ -n "$INPUT_TOKEN" ] && args+=(--token "$INPUT_TOKEN")
         [ "$INPUT_ACTIVE" = "true" ] && args+=(--active)
+        [ -n "$INPUT_FOREIGN_TOKEN" ] && args+=(--foreign-token "$INPUT_FOREIGN_TOKEN")
+        [ "$INPUT_NO_CONTENT" = "true" ] && args+=(--no-content)
+        tmp_key=""
+        if [ -n "$INPUT_SIGN_KEY" ]; then
+          if [ -f "$INPUT_SIGN_KEY" ]; then
+            args+=(--sign-key "$INPUT_SIGN_KEY")
+          else
+            tmp_key="$(mktemp "${RUNNER_TEMP:-/tmp}/mcpready-key.XXXXXX")"
+            chmod 600 "$tmp_key"
+            trap 'rm -f "$tmp_key"' EXIT
+            printf '%s\n' "$INPUT_SIGN_KEY" > "$tmp_key"
+            args+=(--sign-key "$tmp_key")
+          fi
+        fi
+        [ -n "$INPUT_SIGNER" ] && args+=(--signer "$INPUT_SIGNER")
         args+=(--lock "$INPUT_LOCK" --fail-on "$INPUT_FAIL_ON")
         [ -n "$INPUT_PROFILE" ] && args+=(--profile "$INPUT_PROFILE")
         [ -n "$INPUT_POLICY" ] && args+=(--policy "$INPUT_POLICY")

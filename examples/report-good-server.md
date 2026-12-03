@@ -6,15 +6,15 @@
 
 | | |
 | --- | --- |
-| Target | `http://127.0.0.1:64375/mcp` |
+| Target | `http://127.0.0.1:64539/mcp` |
 | Server | acme-crm-mcp 1.4.0 |
 | Protocol | 2026-07-28 (stateless) |
 | Inspected | 3 tools, 1 prompt, 1 resource, 1 resource template |
 | Tests | passive + active |
 | Profile | Enterprise data: Handles customer, user or company data. Authentication is required. |
-| Network | Contacted only `127.0.0.1:64375` |
-| Scanned | 2026-12-03T04:00:04.981Z with mcpready 0.4.0 |
-| Report ID | `MR-F3CC05942B5F` |
+| Network | Contacted only `127.0.0.1:64539` |
+| Scanned | 2026-12-03T04:20:32.323Z with mcpready 0.5.0 |
+| Report ID | `MR-6A030FC1E84A` |
 
 ## All checks
 
@@ -25,17 +25,17 @@
 | MCP-T01 Endpoint is served over HTTPS | high | ℹ️ Info | Plain HTTP on localhost: fine for development, but production must use HTTPS. |
 | MCP-T02 HTTPS responses send Strict-Transport-Security | medium | — Skipped | Only applies to HTTPS endpoints. |
 | MCP-A01 Unauthenticated access is deliberate | medium | ✅ Pass | Unauthenticated request was refused with HTTP 401. |
-| MCP-A02 401 response carries a WWW-Authenticate Bearer challenge with resource_metadata | medium | ✅ Pass | Challenge points to http://127.0.0.1:64375/.well-known/oauth-protected-resource/mcp |
+| MCP-A02 401 response carries a WWW-Authenticate Bearer challenge with resource_metadata | medium | ✅ Pass | Challenge points to http://127.0.0.1:64539/.well-known/oauth-protected-resource/mcp |
 | MCP-A03 401 challenge includes the required scope | low | ✅ Pass | Challenge requests scope "crm:read". |
-| MCP-A04 Protected Resource Metadata (RFC 9728) is published | high | ✅ Pass | Found via challenge: http://127.0.0.1:64375/.well-known/oauth-protected-resource/mcp |
-| MCP-A05 Metadata `resource` matches this server (audience binding) | high | ✅ Pass | resource = http://127.0.0.1:64375/mcp |
+| MCP-A04 Protected Resource Metadata (RFC 9728) is published | high | ✅ Pass | Found via challenge: http://127.0.0.1:64539/.well-known/oauth-protected-resource/mcp |
+| MCP-A05 Metadata `resource` matches this server (audience binding) | high | ✅ Pass | resource = http://127.0.0.1:64539/mcp |
 | MCP-A06 Metadata does not advertise offline_access | low | ✅ Pass | scopes_supported: crm:read, crm:write |
-| MCP-A07 Authorization server metadata is discoverable | high | ✅ Pass | RFC 8414 metadata at http://127.0.0.1:64375/.well-known/oauth-authorization-server/auth |
+| MCP-A07 Authorization server metadata is discoverable | high | ✅ Pass | RFC 8414 metadata at http://127.0.0.1:64539/.well-known/oauth-authorization-server/auth |
 | MCP-A08 Authorization server advertises PKCE S256 | high | ✅ Pass | code_challenge_methods_supported: S256 |
 | MCP-A09 Client registration uses Client ID Metadata Documents | medium | ✅ Pass | Client ID Metadata Documents supported. |
 | MCP-A10 Authorization server identifies itself in responses (RFC 9207) | low | ✅ Pass | authorization_response_iss_parameter_supported: true |
 | MCP-A11 Authorization server endpoints use HTTPS | high | ✅ Pass | Issuer, authorization and token endpoints use HTTPS (or localhost for testing). |
-| MCP-A12 Authorization server `issuer` matches the advertised URL | medium | ✅ Pass | issuer = http://127.0.0.1:64375/auth |
+| MCP-A12 Authorization server `issuer` matches the advertised URL | medium | ✅ Pass | issuer = http://127.0.0.1:64539/auth |
 | MCP-P01 Server speaks the current protocol revision (2026-07-28) | medium | ✅ Pass | Speaks 2026-07-28 (stateless; answered server/discover). |
 | MCP-P02 Server identifies itself (name and version) | low | ✅ Pass | acme-crm-mcp 1.4.0 |
 | MCP-P03 Unknown methods return a clean JSON-RPC error | medium | ✅ Pass | Returned -32601 method not found. |

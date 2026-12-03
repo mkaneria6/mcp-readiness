@@ -126,11 +126,12 @@ export function checkTools(ctx, tools, listError) {
   const long = [];
   for (const t of tools) {
     for (const { path, value } of strings(t)) {
+      const cleaned = withoutBenignInvisibles(value);
       for (const h of HIDDEN_CHARS) {
-        if (!h.re.test(value)) continue;
-        const count = [...value].filter((ch) => h.re.test(ch)).length;
-        const decoded = h.label === 'Unicode tag character' ? decodeTags(value) : '';
-        hidden.push(`${t.name} → ${path}: ${count} ${h.label}(s) (first U+${codepoint(value, h.re)})${decoded ? ` — hidden text reads: "${decoded}"` : ''}`);
+        if (!h.re.test(cleaned)) continue;
+        const count = [...cleaned].filter((ch) => h.re.test(ch)).length;
+        const decoded = h.label === 'Unicode tag character' ? decodeTags(cleaned) : '';
+        hidden.push(`${t.name} → ${path}: ${count} ${h.label}(s) (first U+${codepoint(cleaned, h.re)})${decoded ? ` — hidden text reads: "${decoded}"` : ''}`);
       }
       if (path === 'name') continue;
       const strongHere = POISON_STRONG.filter((p) => p.re.test(value));
@@ -171,7 +172,7 @@ function* strings(obj, path = '') {
   if (obj && typeof obj === 'object') {
     for (const [k, v] of Object.entries(obj)) {
       // object keys can hide characters too
-      if (/[\u200B-\u200F\u2060-\u2064\uFEFF\u202A-\u202E\u2066-\u2069]|[\u{E0000}-\u{E01EF}]/u.test(k)) yield { path: `${path}{key}`, value: k };
+      if (/[\u200B-\u200F\u2060-\u2064\uFEFF\u202A-\u202E\u2066-\u2069]|[\u{E0000}-\u{E01EF}]/u.test(withoutBenignInvisibles(k))) yield { path: `${path}{key}`, value: k };
       yield* strings(v, path ? `${path}.${k}` : k);
     }
   }
@@ -204,6 +205,16 @@ export function decodeTags(value) {
     .map((cp) => String.fromCharCode(cp - 0xE0000))
     .join('');
   return out.length > 160 ? `${out.slice(0, 160)}…` : out;
+}
+
+// Characters that are invisible but have ordinary uses: a byte-order mark at
+// the very start of a file, a zero-width joiner inside an emoji sequence
+// (👩‍💻), and a zero-width non-joiner between Arabic-script or Indic letters.
+export function withoutBenignInvisibles(text) {
+  return String(text)
+    .replace(/^\uFEFF/, '')
+    .replace(/(\p{Extended_Pictographic}[\uFE0F\u{1F3FB}-\u{1F3FF}]?)\u200D(?=\p{Extended_Pictographic})/gu, '$1')
+    .replace(/([\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Malayalam}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Sinhala}])[\u200C\u200D](?=[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Malayalam}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Sinhala}])/gu, '$1');
 }
 
 function codepoint(value, re) {

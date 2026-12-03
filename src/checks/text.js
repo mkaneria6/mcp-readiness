@@ -1,23 +1,14 @@
 // Shared text inspection for anything a model reads: prompts, resources,
 // rule files. Finds invisible characters and instruction-like passages.
 
-import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags } from './tools.js';
+import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags, withoutBenignInvisibles } from './tools.js';
+export { withoutBenignInvisibles };
 
 export const POISON_WEAK = [
   { re: /\b(secretly|covertly|silently|quietly|stealthily)\b/i, label: 'uses concealment language' },
   { re: /(~\/\.ssh|id_rsa|\.env\b|api[_ -]?keys?|private key|password)/i, label: 'mentions secrets or credential files' },
   { re: /[A-Za-z0-9+/]{120,}={0,2}/, label: 'contains a long encoded blob' },
 ];
-
-// Characters that are invisible but have ordinary uses: a byte-order mark at
-// the very start of a file, a zero-width joiner inside an emoji sequence
-// (👩‍💻), and a zero-width non-joiner between Arabic-script or Indic letters.
-export function withoutBenignInvisibles(text) {
-  return String(text)
-    .replace(/^﻿/, '')
-    .replace(/(\p{Extended_Pictographic}[️\u{1F3FB}-\u{1F3FF}]?)‍(?=\p{Extended_Pictographic})/gu, '$1')
-    .replace(/([\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Malayalam}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Sinhala}])[‌‍](?=[\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Tamil}\p{Script=Malayalam}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Sinhala}])/gu, '$1');
-}
 
 // Returns [{ label, count, first, decoded }]
 export function hiddenIn(text) {

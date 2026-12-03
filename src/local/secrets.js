@@ -74,7 +74,7 @@ export function findSecretsInValue(value, name = '') {
   return hits;
 }
 
-function maskMatch(m, label) {
+export function maskMatch(m, label) {
   if (label.includes('URL')) return m.replace(/:\/\/([^:\s/@]+):[^@\s]+@/, '://$1:••••@');
   if (label === 'private key') return '-----BEGIN … PRIVATE KEY-----';
   return mask(m);

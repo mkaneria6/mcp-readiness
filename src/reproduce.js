@@ -41,16 +41,20 @@ function post(ctx, { method = 'tools/list', auth = 'token', extra = [], rawBody,
   return parts.join(' \\\n  ');
 }
 
-// A full MCP call. Legacy servers need the initialize handshake first.
-function call(ctx, method, auth = 'token') {
-  if (ctx.mode !== 'legacy') return [post(ctx, { method, auth })];
+// One or more MCP calls. Legacy servers need the initialize handshake first.
+function calls(ctx, methods, auth = 'token') {
+  if (ctx.mode !== 'legacy') return methods.map((method) => post(ctx, { method, auth }));
   return [
     '# 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header',
     post(ctx, { method: 'initialize', auth }),
-    '# 2. Send the request with that session id',
+    `# 2. Send the request${methods.length > 1 ? 's' : ''} with that session id`,
     `SESSION_ID='<value of Mcp-Session-Id from step 1>'`,
-    post(ctx, { method, auth, session: true }),
+    ...methods.map((method) => post(ctx, { method, auth, session: true })),
   ];
+}
+
+function call(ctx, method, auth = 'token') {
+  return calls(ctx, [method], auth);
 }
 
 function firstGet(r) {
@@ -76,6 +80,8 @@ function steps(ctx, r) {
   }
   if (id === 'MCP-P03') return withEnv(call(ctx, 'mcpready/does-not-exist'));
   if (/^MCP-L(0[1-7]|09|10)$/.test(id)) return withEnv([...call(ctx, 'tools/list'), '# Read the tool definitions in the response']);
+  if (id === 'MCP-S01' || id === 'MCP-S02') return withEnv([...calls(ctx, ['prompts/list', 'resources/list']), '# Inspect the prompt and resource definitions (and any listed resource content) in the responses']);
+  if (id === 'MCP-S03') return withEnv([...calls(ctx, ['resources/list', 'resources/templates/list']), '# Inspect the advertised resource URIs and URI templates']);
   if (id === 'MCP-X01') return [post(ctx, { auth: 'invalid' }), '# Expect HTTP 401'];
   if (id === 'MCP-X02') return ['export FOREIGN_TOKEN=\'<a valid token issued for a different resource>\'', post(ctx, { auth: 'foreign' }), '# Expect HTTP 401'];
   if (id === 'MCP-X03') return withEnv([post(ctx, { extra: [`-H 'Origin: https://attacker.mcpready.invalid'`] }), '# Expect HTTP 403']);

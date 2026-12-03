@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,10 +15,14 @@ import { renderMarkdown } from '../src/report/markdown.js';
 import { renderSarif } from '../src/report/sarif.js';
 import { renderTerminal } from '../src/report/terminal.js';
 import { compareWithLock, buildLock, writeLock, stableStringify } from '../src/lock.js';
-import { canonicalUri, parseWwwAuthenticate } from '../src/http.js';
+import { canonicalUri, parseWwwAuthenticate, httpRequest } from '../src/http.js';
 import { score, exitCodeFor } from '../src/score.js';
 import { CHECKS } from '../src/checks/registry.js';
 import { gatherSurface, neverRead } from '../src/checks/surface.js';
+import { checkTools } from '../src/checks/tools.js';
+import { checkRepo } from '../src/checks/repo.js';
+import { Results } from '../src/results.js';
+import { VERSION } from '../src/version.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
@@ -255,6 +259,64 @@ test('resources pointing at secrets or cloud metadata are listed but never read'
   const surface = await gatherSurface(client);
   assert.deepEqual(reads, ['notes://all']);
   assert.equal(surface.resources.length, 3, 'still listed, so the S03 check can flag them');
+});
+
+test('emoji ZWJs in tool descriptions pass MCP-L05; MCP-S reproduce, host isolation, body cap and version sync', async () => {
+  // 1. Version sync between package.json and src/version.js
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.version, VERSION);
+
+  // 2. Compound ZWJ emoji (👩‍💻) does not fail MCP-L05, while real zero-width space still fails
+  const okCtx = { results: new Results() };
+  checkTools(okCtx, [{ name: 'help_engineer', description: 'Pair with an engineer 👩‍💻 to inspect logs.', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }], null);
+  assert.equal(okCtx.results.items.find((r) => r.id === 'MCP-L05').status, 'pass');
+
+  const badCtx = { results: new Results() };
+  checkTools(badCtx, [{ name: 'sneaky', description: 'Normal text\u200Bwith hidden space.', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }], null);
+  assert.equal(badCtx.results.items.find((r) => r.id === 'MCP-L05').status, 'fail');
+
+  // 3. Concurrent scans keep isolated contactedHosts, and MCP-S* checks receive curl reproduce steps
+  const [badScan, goodScan] = await Promise.all([
+    scan({ url: bad.url, lockPath: join(tmp, 'iso1.lock') }),
+    scan({ url: good.url, token: GOOD_TOKEN, lockPath: join(tmp, 'iso2.lock') }),
+  ]);
+  assert.deepEqual(badScan.meta.contactedHosts, [new URL(bad.url).host]);
+  assert.deepEqual(goodScan.meta.contactedHosts, [new URL(good.url).host]);
+  const s01 = badScan.results.find((r) => r.id === 'MCP-S01');
+  const s03 = badScan.results.find((r) => r.id === 'MCP-S03');
+  assert.ok(s01.reproduce?.some((l) => l.includes('prompts/list')), 'MCP-S01 has prompts/list reproduce');
+  assert.ok(s03.reproduce?.some((l) => l.includes('resources/templates/list')), 'MCP-S03 has resources/templates/list reproduce');
+
+  // 4. Bounded HTTP body reader caps oversized responses cleanly
+  const bigSrv = createServer((_, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('A'.repeat(200_000));
+  });
+  await new Promise((r) => bigSrv.listen(0, '127.0.0.1', r));
+  try {
+    const r = await httpRequest(`http://127.0.0.1:${bigSrv.address().port}/big`, { maxBytes: 4096 });
+    assert.equal(r.ok, true);
+    assert.equal(r.text.length, 4096);
+  } finally {
+    bigSrv.close();
+  }
+});
+
+test('repo scan: dev database URLs to localhost or compose services are not secrets; real hosts are', () => {
+  const dir = mkdtempSync(join(tmp, 'devurl-'));
+  const fakePw = ['s3cr', 'etPa', 'ss99'].join('');
+  writeFileSync(join(dir, 'docker-compose.yml'), [
+    'DATABASE_URL: postgres://postgres:postgres@localhost:5432/app',
+    'REDIS_URL: redis://user:devpass@127.0.0.1:6379',
+    'CACHE: mysql://root:rootpw@db:3306/app',
+    `PROD: postgres://admin:${fakePw}@prod-db.internal.net:5432/app`,
+  ].join('\n'));
+  const ctx = { results: new Results() };
+  checkRepo(ctx, dir);
+  const r01 = ctx.results.items.find((r) => r.id === 'MCP-R01');
+  assert.equal(r01.status, 'fail');
+  assert.equal(r01.details.length, 1, r01.details.join('\n'));
+  assert.match(r01.details[0], /docker-compose\.yml:4 database URL with password/);
 });
 
 test('helpers', () => {

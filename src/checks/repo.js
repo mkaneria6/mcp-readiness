@@ -3,21 +3,14 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { SIGNATURES, maskMatch } from '../local/secrets.js';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'vendor', '.venv', 'venv', '__pycache__', '.next', 'coverage', 'target', '.turbo', '.cache']);
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FILES = 5000;
 
 const SECRET_PATTERNS = [
-  { re: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/, label: 'AWS access key ID' },
-  { re: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/, label: 'GitHub token' },
-  { re: /\bgithub_pat_[A-Za-z0-9_]{60,}\b/, label: 'GitHub fine-grained token' },
-  { re: /\bsk-ant-[A-Za-z0-9_-]{20,}/, label: 'Anthropic API key' },
-  { re: /\bsk-(?:proj-)?(?!ant-)[A-Za-z0-9_-]{32,}/, label: 'OpenAI-style API key' },
-  { re: /\bxox[baprs]-[A-Za-z0-9-]{10,}/, label: 'Slack token' },
-  { re: /\b(?:sk|rk)_live_[A-Za-z0-9]{20,}/, label: 'Stripe live key' },
-  { re: /\bAIza[0-9A-Za-z_-]{35}\b/, label: 'Google API key' },
-  { re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/, label: 'private key' },
+  ...SIGNATURES,
   { re: /\b(?:api[_-]?key|secret|access[_-]?token|auth[_-]?token|password)\b\s*[:=]\s*['"][A-Za-z0-9_\-+/=]{20,}['"]/i, label: 'hard-coded credential' },
 ];
 
@@ -47,8 +40,12 @@ function readText(path) {
   }
 }
 
-function mask(s) {
-  return s.length <= 8 ? '****' : `${s.slice(0, 4)}…${s.slice(-2)}`;
+// A URL with a password pointing at this machine or a docker-compose service
+// (`postgres://postgres:postgres@localhost/app`, `…@db:5432/app`) is local dev
+// setup, not a leaked credential. Real hosts are still reported.
+export function isLocalDevUrl(line, m) {
+  const host = line.slice(m.index + m[0].length).match(/^(\[[^\]]*\]|[^:/?#\s'"`,;)]+)/)?.[1]?.toLowerCase() || '';
+  return /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|host\.docker\.internal)$/.test(host) || /^[a-z0-9_-]+$/.test(host);
 }
 
 // List files to scan: in a git repo, respect .gitignore while still scanning
@@ -81,8 +78,9 @@ export function checkRepo(ctx, root) {
     for (let i = 0; i < lines.length; i++) {
       for (const p of SECRET_PATTERNS) {
         const m = lines[i].match(p.re);
-        if (m && !/example|placeholder|your[_-]?key|xxxx|<.*>|dummy|changeme/i.test(lines[i])) {
-          findings.push(`${rel}:${i + 1} ${p.label} (${mask(m[0])})`);
+        if (m && !/example|placeholder|your[_-]?key|xxxx|<.*>|dummy|changeme/i.test(lines[i])
+          && !(/URL/.test(p.label) && isLocalDevUrl(lines[i], m))) {
+          findings.push(`${rel}:${i + 1} ${p.label} (${maskMatch(m[0], p.label)})`);
           locations.push({ file: rel, line: i + 1 });
         }
       }

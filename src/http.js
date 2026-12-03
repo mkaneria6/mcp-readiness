@@ -1,12 +1,25 @@
-// Small fetch wrapper: timeouts, no thrown errors, and JSON-RPC responses
-// that may arrive as plain JSON or as a Server-Sent Events stream.
+// Small fetch wrapper: timeouts, bounded response sizes, no thrown errors,
+// and JSON-RPC responses that may arrive as plain JSON or as an SSE stream.
 
-// Every host this process sent a request to. Reports list it, so the claim
-// "contacts only the server you name" can be checked for each scan.
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+export const MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+// Every host a scan sent a request to. Concurrent scans get isolated Sets via
+// AsyncLocalStorage; `contactedHosts` stays populated for single-scan callers.
 export const contactedHosts = new Set();
+const hostStore = new AsyncLocalStorage();
 
-export async function httpRequest(url, { method = 'GET', headers = {}, body, timeoutMs = 10000, redirect = 'manual', expectId } = {}) {
-  try { contactedHosts.add(new URL(url).host); } catch { /* invalid URL: fetch reports it */ }
+export function withHostLog(hosts, fn) {
+  return hostStore.run(hosts, fn);
+}
+
+export async function httpRequest(url, { method = 'GET', headers = {}, body, timeoutMs = 10000, redirect = 'manual', expectId, maxBytes = MAX_BODY_BYTES } = {}) {
+  try {
+    const h = new URL(url).host;
+    contactedHosts.add(h);
+    hostStore.getStore()?.add(h);
+  } catch { /* invalid URL: fetch reports it */ }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -15,9 +28,9 @@ export async function httpRequest(url, { method = 'GET', headers = {}, body, tim
     let text = '';
     let messages = [];
     if (contentType.includes('text/event-stream') && res.body) {
-      ({ text, messages } = await readSse(res.body, expectId, ctrl));
-    } else {
-      text = await res.text();
+      ({ text, messages } = await readSse(res.body, expectId, ctrl, maxBytes));
+    } else if (res.body) {
+      text = await readBoundedText(res.body, maxBytes, ctrl);
       messages = parseJsonMessages(text);
     }
     return { ok: true, status: res.status, headers: res.headers, contentType, text, messages };
@@ -47,20 +60,49 @@ function parseJsonMessages(text) {
   }
 }
 
+async function readBoundedText(stream, maxBytes, ctrl) {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  try {
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      bytes += chunk.value.byteLength;
+      if (bytes > maxBytes) {
+        const keep = chunk.value.byteLength - (bytes - maxBytes);
+        if (keep > 0) text += decoder.decode(chunk.value.subarray(0, keep), { stream: false });
+        try { await reader.cancel(); } catch { /* ignore */ }
+        try { ctrl.abort(); } catch { /* ignore */ }
+        return text;
+      }
+      text += decoder.decode(chunk.value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    try { reader.releaseLock(); } catch { /* ignore */ }
+  }
+  return text;
+}
+
 // Read an SSE stream until the JSON-RPC response with the expected id arrives.
-async function readSse(stream, expectId, ctrl) {
+async function readSse(stream, expectId, ctrl, maxBytes = MAX_BODY_BYTES) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let text = '';
+  let bytes = 0;
   const messages = [];
   let done = false;
   while (!done) {
     const chunk = await reader.read();
     if (chunk.done) break;
+    bytes += chunk.value.byteLength;
     const piece = decoder.decode(chunk.value, { stream: true });
     text += piece;
     buffer += piece;
+    if (bytes > maxBytes) done = true;
     let sep;
     while ((sep = buffer.search(/\r?\n\r?\n/)) !== -1) {
       const event = buffer.slice(0, sep);

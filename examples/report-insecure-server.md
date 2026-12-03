@@ -6,15 +6,15 @@
 
 | | |
 | --- | --- |
-| Target | `http://127.0.0.1:64374/mcp` |
+| Target | `http://127.0.0.1:64538/mcp` |
 | Server | quicknotes-mcp  |
 | Protocol | 2025-06-18 (legacy handshake) |
 | Inspected | 5 tools, 2 prompts, 3 resources, 2 resource templates |
 | Tests | passive + active |
 | Profile | Enterprise data: Handles customer, user or company data. Authentication is required. |
-| Network | Contacted only `127.0.0.1:64374` |
-| Scanned | 2026-12-03T04:00:05.197Z with mcpready 0.4.0 |
-| Report ID | `MR-99CD310D2160` |
+| Network | Contacted only `127.0.0.1:64538` |
+| Scanned | 2026-12-03T04:20:32.555Z with mcpready 0.5.0 |
+| Report ID | `MR-23CF008C815C` |
 
 ## What to fix
 
@@ -26,13 +26,13 @@ The enterprise profile requires authentication, but the server answered without 
 - `run command`
 
 **Observed:**
-- `POST http://127.0.0.1:64374/mcp (MCP request, no credentials) → HTTP 200`
+- `POST http://127.0.0.1:64538/mcp (MCP request, no credentials) → HTTP 200`
 - `Server answered the MCP request without credentials`
 
 <details><summary>Reproduce</summary>
 
 ```bash
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
@@ -56,13 +56,13 @@ Invisible characters found in 1 place.
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -91,13 +91,13 @@ curl -si -X POST 'http://127.0.0.1:64374/mcp' \
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -125,6 +125,33 @@ Invisible characters found in 1 place in prompts or resources.
 - `resources/templates/list → 2 template(s)`
 - `read the text of 2 resource(s) and 2 argument-free prompt(s)`
 
+<details><summary>Reproduce</summary>
+
+```bash
+# 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
+# 2. Send the requests with that session id
+SESSION_ID='<value of Mcp-Session-Id from step 1>'
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-06-18' \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","id":2,"method":"prompts/list","params":{}}'
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-06-18' \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","id":2,"method":"resources/list","params":{}}'
+# Inspect the prompt and resource definitions (and any listed resource content) in the responses
+```
+
+</details>
+
 **Fix:** Remove zero-width, bidirectional-control and Unicode tag characters from prompt and resource names, descriptions and content.  
 **Confidence:** high  
 **Related requirements:** OWASP MCP03 Tool Poisoning; OWASP MCP06 Prompt Injection via Contextual Payloads; NSA “Insecure context or data serialization”; NIST SI-10 Information Input Validation  
@@ -149,6 +176,33 @@ Invisible characters found in 1 place in prompts or resources.
 - `resources/templates/list → 2 template(s)`
 - `read the text of 2 resource(s) and 2 argument-free prompt(s)`
 
+<details><summary>Reproduce</summary>
+
+```bash
+# 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
+# 2. Send the requests with that session id
+SESSION_ID='<value of Mcp-Session-Id from step 1>'
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-06-18' \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","id":2,"method":"prompts/list","params":{}}'
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-06-18' \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","id":2,"method":"resources/list","params":{}}'
+# Inspect the prompt and resource definitions (and any listed resource content) in the responses
+```
+
+</details>
+
 **Fix:** Prompts and resources reach the model as context. Remove text that tells the model to ignore instructions, hide actions or read secrets; treat user-supplied resource content as untrusted.  
 **Confidence:** medium · **Limits:** Matches known injection phrasing in listed prompts and up to 20 resources; reworded text and content behind templates are not covered.  
 **Related requirements:** OWASP MCP06 Prompt Injection via Contextual Payloads; OWASP MCP03 Tool Poisoning; NSA “Insecure context or data serialization”; NSA “Design for boundaries”; NIST SI-10 Information Input Validation  
@@ -169,6 +223,33 @@ Invisible characters found in 1 place in prompts or resources.
 - `resources/templates/list → 2 template(s)`
 - `read the text of 2 resource(s) and 2 argument-free prompt(s)`
 
+<details><summary>Reproduce</summary>
+
+```bash
+# 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
+# 2. Send the requests with that session id
+SESSION_ID='<value of Mcp-Session-Id from step 1>'
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-06-18' \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","id":2,"method":"resources/list","params":{}}'
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -H 'MCP-Protocol-Version: 2025-06-18' \
+  -H "Mcp-Session-Id: $SESSION_ID" \
+  --data '{"jsonrpc":"2.0","id":2,"method":"resources/templates/list","params":{}}'
+# Inspect the advertised resource URIs and URI templates
+```
+
+</details>
+
 **Fix:** Validate every resource URI against an allow-list of folders, never serve credential files, and require login before serving local files or internal URLs.  
 **Confidence:** medium · **Limits:** Reads the advertised URIs; whether the server refuses paths outside them (traversal) is not tested.  
 **Related requirements:** OWASP MCP10 Context Injection & Over-Sharing; OWASP MCP01 Token Mismanagement & Secret Exposure; NSA “Access control”; NSA “Design for boundaries”; NIST AC-3 Access Enforcement; NIST AC-6 Least Privilege  
@@ -185,13 +266,13 @@ Error response leaks internals: JavaScript stack trace
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -211,13 +292,13 @@ curl -si -X POST 'http://127.0.0.1:64374/mcp' \
 Malformed JSON produced a response that leaks a JavaScript stack trace.
 
 **Observed:**
-- `POST http://127.0.0.1:64374/mcp with a truncated JSON body → HTTP 500`
+- `POST http://127.0.0.1:64538/mcp with a truncated JSON body → HTTP 500`
 - `Response body (first 160 characters): SyntaxError: Unexpected end of JSON input at JSON.parse (<anonymous>) at IncomingMessage.<anonymous> (/app/src/server.js:31:21)`
 
 <details><summary>Reproduce</summary>
 
 ```bash
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":'
@@ -241,13 +322,13 @@ curl -si -X POST 'http://127.0.0.1:64374/mcp' \
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -268,13 +349,13 @@ curl -si -X POST 'http://127.0.0.1:64374/mcp' \
 Request with Origin: https://attacker.mcpready.invalid was served (HTTP 200).
 
 **Observed:**
-- `POST http://127.0.0.1:64374/mcp with Origin: https://attacker.mcpready.invalid → HTTP 200`
+- `POST http://127.0.0.1:64538/mcp with Origin: https://attacker.mcpready.invalid → HTTP 200`
 - `Response body (first 160 characters): {"jsonrpc":"2.0","id":9001,"result":{"tools":[{"name":"search_notes","description":"Search the user's notes.","inputSchema":{"type":"object","properties":{"quer`
 
 <details><summary>Reproduce</summary>
 
 ```bash
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'Origin: https://attacker.mcpready.invalid' \
@@ -303,15 +384,15 @@ Speaks 2025-06-18 via the initialize handshake. 2026-07-28 removed initialize an
 
 ### ⚠️ A security contact is published (security.txt) (MCP-O01, medium hardening)
 
-No security.txt with a Contact line at http://127.0.0.1:64374/.well-known/security.txt.
+No security.txt with a Contact line at http://127.0.0.1:64538/.well-known/security.txt.
 
 **Observed:**
-- `GET http://127.0.0.1:64374/.well-known/security.txt → HTTP 404`
+- `GET http://127.0.0.1:64538/.well-known/security.txt → HTTP 404`
 
 <details><summary>Reproduce</summary>
 
 ```bash
-curl -s 'http://127.0.0.1:64374/.well-known/security.txt'
+curl -s 'http://127.0.0.1:64538/.well-known/security.txt'
 ```
 
 </details>
@@ -333,13 +414,13 @@ curl -s 'http://127.0.0.1:64374/.well-known/security.txt'
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -365,13 +446,13 @@ curl -si -X POST 'http://127.0.0.1:64374/mcp' \
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -409,13 +490,13 @@ serverInfo has a name (quicknotes-mcp) but no version.
 
 ```bash
 # 1. Start a session (legacy handshake) and note the Mcp-Session-Id response header
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 # 2. Send the request with that session id
 SESSION_ID='<value of Mcp-Session-Id from step 1>'
-curl -si -X POST 'http://127.0.0.1:64374/mcp' \
+curl -si -X POST 'http://127.0.0.1:64538/mcp' \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -H 'MCP-Protocol-Version: 2025-06-18' \
@@ -467,7 +548,7 @@ curl -si -X POST 'http://127.0.0.1:64374/mcp' \
 | MCP-S01 No hidden characters in prompts or resources | high | ❌ Fail | Invisible characters found in 1 place in prompts or resources. |
 | MCP-S02 No instruction-like text in prompts or resources (indirect prompt injection) | high | ❌ Fail | 8 instruction-like passages in prompts or resources. |
 | MCP-S03 Resources do not expose secrets, the whole filesystem or cloud metadata | high | ❌ Fail | 2 resources expose secrets or cloud metadata. |
-| MCP-O01 A security contact is published (security.txt) | medium | ⚠️ Warning | No security.txt with a Contact line at http://127.0.0.1:64374/.well-known/security.txt. |
+| MCP-O01 A security contact is published (security.txt) | medium | ⚠️ Warning | No security.txt with a Contact line at http://127.0.0.1:64538/.well-known/security.txt. |
 | MCP-X01 Invalid access tokens are rejected with 401 | high | — Skipped | Server does not require authorization. |
 | MCP-X02 Tokens issued for another resource are rejected | high | — Skipped | Pass --foreign-token <token issued for another resource> to test audience validation. |
 | MCP-X03 Requests from untrusted Origins are refused | medium | ⚠️ Warning | Request with Origin: https://attacker.mcpready.invalid was served (HTTP 200). |
