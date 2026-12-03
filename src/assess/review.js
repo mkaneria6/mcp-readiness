@@ -274,6 +274,7 @@ function digestOf(doc) {
   const copy = JSON.parse(JSON.stringify(doc));
   delete copy.meta.assessmentId;
   delete copy.meta.sha256;
+  delete copy.signature; // a signature covers the fingerprint; it is not part of it
   return createHash('sha256').update(stableStringify(copy)).digest('hex');
 }
 

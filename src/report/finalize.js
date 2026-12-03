@@ -10,7 +10,9 @@ export function finalizeReport(report) {
   report.meta.schemaVersion = REPORT_SCHEMA_VERSION;
   delete report.meta.reportId;
   delete report.meta.contentSha256;
-  const digest = createHash('sha256').update(stableStringify({ meta: report.meta, results: report.results, score: report.score, gate: report.gate ?? null, diff: report.diff ?? null, notes: report.notes ?? [] })).digest('hex');
+  // Hash what a reader of the JSON file will see (undefined values vanish in JSON).
+  const content = JSON.parse(JSON.stringify({ meta: report.meta, results: report.results, score: report.score, gate: report.gate ?? null, diff: report.diff ?? null, notes: report.notes ?? [] }));
+  const digest = createHash('sha256').update(stableStringify(content)).digest('hex');
   report.meta.contentSha256 = digest;
   report.meta.reportId = `MR-${digest.slice(0, 12).toUpperCase()}`;
   return report;

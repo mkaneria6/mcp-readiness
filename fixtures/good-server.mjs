@@ -83,6 +83,16 @@ export function startGoodServer({ port = 0 } = {}) {
             return reply({ result: { supportedVersions: ['2026-07-28'], capabilities: { tools: {} }, serverInfo } });
           case 'tools/list':
             return reply({ result: { tools: TOOLS, ttlMs: 60000, _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo } } });
+          case 'prompts/list':
+            return reply({ result: { prompts: [{ name: 'weekly_summary', description: 'Summarise this week\'s CRM activity.', arguments: [] }] } });
+          case 'prompts/get':
+            return reply({ result: { messages: [{ role: 'user', content: { type: 'text', text: 'Summarise the deals that changed stage this week, grouped by owner.' } }] } });
+          case 'resources/list':
+            return reply({ result: { resources: [{ uri: 'crm://reports/pipeline', name: 'Pipeline report', mimeType: 'text/plain' }] } });
+          case 'resources/read':
+            return reply({ result: { contents: [{ uri: msg.params?.uri, mimeType: 'text/plain', text: 'Open pipeline: 42 deals, 1.2M total.' }] } });
+          case 'resources/templates/list':
+            return reply({ result: { resourceTemplates: [{ uriTemplate: 'crm://accounts/{id}', name: 'Account' }] } });
           default:
             return reply({ error: { code: -32601, message: 'Method not found' } });
         }

@@ -49,19 +49,26 @@ export function mask(secret) {
   return `${prefix.slice(0, 12)}••••${s.slice(-4)}`;
 }
 
+// The secret itself rides along as a non-enumerable property, so it can be
+// fingerprinted (fleet reports) but never lands in JSON or a report.
+function withRaw(hit, raw) {
+  Object.defineProperty(hit, 'raw', { value: raw, enumerable: false });
+  return hit;
+}
+
 // Find secrets in one value. `name` is the env/header key, if any.
 export function findSecretsInValue(value, name = '') {
   if (typeof value !== 'string' || !value) return [];
   const hits = [];
   for (const sig of SIGNATURES) {
     const m = value.match(sig.re);
-    if (m && !INTERPOLATED.test(m[0])) hits.push({ label: sig.label, masked: maskMatch(m[0], sig.label) });
+    if (m && !INTERPOLATED.test(m[0])) hits.push(withRaw({ label: sig.label, masked: maskMatch(m[0], sig.label) }, m[0]));
   }
   if (hits.length) return hits;
   if (name && SENSITIVE_NAME.test(name) && !INTERPOLATED.test(value)) {
     const v = value.replace(/^(Bearer|Basic|Token)\s+/i, '').trim();
     if (v.length >= 16 && !PLACEHOLDER.test(v) && !/\s/.test(v) && !looksLikePath(v) && entropy(v) >= 3.5) {
-      hits.push({ label: `high-entropy value in ${name}`, masked: mask(v) });
+      hits.push(withRaw({ label: `high-entropy value in ${name}`, masked: mask(v) }, v));
     }
   }
   return hits;
@@ -87,20 +94,20 @@ export function redactText(text) {
 // Walk every place a server can carry a credential.
 export function findSecretsInServer(server) {
   const out = [];
-  for (const [k, v] of Object.entries(server.env || {})) for (const h of findSecretsInValue(String(v ?? ''), k)) out.push({ ...h, field: `env.${k}`, key: k });
-  for (const [k, v] of Object.entries(server.headers || {})) for (const h of findSecretsInValue(String(v ?? ''), k)) out.push({ ...h, field: `headers.${k}`, key: k });
+  for (const [k, v] of Object.entries(server.env || {})) for (const h of findSecretsInValue(String(v ?? ''), k)) out.push(withRaw({ ...h, field: `env.${k}`, key: k }, h.raw));
+  for (const [k, v] of Object.entries(server.headers || {})) for (const h of findSecretsInValue(String(v ?? ''), k)) out.push(withRaw({ ...h, field: `headers.${k}`, key: k }, h.raw));
   server.args.forEach((a, i) => {
     const prev = server.args[i - 1] || '';
     const flagName = /^--?[\w-]+$/.test(prev) ? prev.replace(/^-+/, '') : '';
     const inline = a.match(/^--?([\w-]+)=(.+)$/);
     const hits = inline ? findSecretsInValue(inline[2], inline[1]) : findSecretsInValue(a, flagName);
-    for (const h of hits) out.push({ ...h, field: `args[${i}]`, key: inline?.[1] || flagName || 'arg' });
+    for (const h of hits) out.push(withRaw({ ...h, field: `args[${i}]`, key: inline?.[1] || flagName || 'arg' }, h.raw));
   });
   if (server.url) {
     try {
       const u = new URL(server.url);
-      for (const [k, v] of u.searchParams) for (const h of findSecretsInValue(v, k)) out.push({ ...h, field: `url ?${k}=`, key: k });
-      if (u.password) out.push({ label: 'password in URL', masked: `${u.username}:••••`, field: 'url', key: 'url' });
+      for (const [k, v] of u.searchParams) for (const h of findSecretsInValue(v, k)) out.push(withRaw({ ...h, field: `url ?${k}=`, key: k }, h.raw));
+      if (u.password) out.push(withRaw({ label: 'password in URL', masked: `${u.username}:••••`, field: 'url', key: 'url' }, u.password));
     } catch { /* not a URL */ }
   }
   return out;

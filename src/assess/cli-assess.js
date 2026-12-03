@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { assess, loadReview, starterReview, isAssessment, errorsIn } from './review.js';
 import { renderAssessmentHtml } from '../report/assessment-html.js';
+import { maybeSign } from '../cli-trust.js';
 
 function readJson(file, what) {
   let text;
@@ -61,6 +62,10 @@ export function assessCommand(positionals, o, out, err) {
     return 1;
   }
 
+  if (o['sign-key']) {
+    if (errors.length) { err('\nmcpready: a draft cannot be signed. Fix the review first, then sign the final report.\n'); return 1; }
+    try { maybeSign(doc, o); } catch (e) { err(`mcpready: ${e.message}\n`); return 2; }
+  }
   const render = (fmt) => (fmt === 'json' ? JSON.stringify(doc, null, 2) : renderAssessmentHtml(doc));
   for (const r of extra) writeFileSync(r.file, `${render(r.format)}\n`);
   if (o.output) writeFileSync(o.output, `${render(format)}\n`);

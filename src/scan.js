@@ -4,6 +4,7 @@ import { HttpMcpClient, StdioMcpClient } from './mcp-client.js';
 import { Results } from './results.js';
 import { checkTransport, checkAuthorization, checkSecurityTxt } from './checks/remote.js';
 import { checkProtocol, checkUnknownMethod, checkTools } from './checks/tools.js';
+import { gatherSurface, checkSurface, skipSurface } from './checks/surface.js';
 import { runActiveChecks, skipActiveChecks } from './checks/active.js';
 import { checkRepo } from './checks/repo.js';
 import { checkLock, buildLock, writeLock } from './lock.js';
@@ -54,7 +55,7 @@ async function scanHttp(ctx, meta) {
   if (probe.authRequired) {
     if (!token) {
       ctx.notes.push('The server requires authorization. Pass --token <access token> (a test account is fine) to scan protocol and tool checks.');
-      for (const id of ['MCP-P01', 'MCP-P02', 'MCP-P03', 'MCP-L01', 'MCP-L02', 'MCP-L03', 'MCP-L04', 'MCP-L05', 'MCP-L06', 'MCP-L07', 'MCP-L08', 'MCP-L09', 'MCP-L10']) {
+      for (const id of ['MCP-P01', 'MCP-P02', 'MCP-P03', 'MCP-L01', 'MCP-L02', 'MCP-L03', 'MCP-L04', 'MCP-L05', 'MCP-L06', 'MCP-L07', 'MCP-L08', 'MCP-L09', 'MCP-L10', 'MCP-S01', 'MCP-S02', 'MCP-S03']) {
         ctx.results.add(id, 'skip', 'Needs --token: the server requires authorization.');
       }
       if (ctx.options.active) await runActiveChecks(ctx, anon, { authRequired: true });
@@ -75,6 +76,7 @@ async function scanHttp(ctx, meta) {
   meta.toolCount = listing.tools.length;
   checkTools(ctx, listing.tools, listing.error);
   finishLock(ctx, meta, listing.tools);
+  await inspectSurface(ctx, meta, client, { anonymous: !probe.authRequired });
 
   if (ctx.options.active) await runActiveChecks(ctx, client, { authRequired: probe.authRequired });
   else skipActiveChecks(ctx, 'Run with --active (only on servers you own or may test).');
@@ -98,7 +100,16 @@ async function scanStdio(ctx, meta) {
   meta.toolCount = listing.tools.length;
   checkTools(ctx, listing.tools, listing.error);
   finishLock(ctx, meta, listing.tools);
+  await inspectSurface(ctx, meta, client, { anonymous: false });
   await client.close();
+}
+
+async function inspectSurface(ctx, meta, client, { anonymous }) {
+  const surface = await gatherSurface(client, { readContent: ctx.options.readContent !== false });
+  meta.promptCount = surface.prompts.length;
+  meta.resourceCount = surface.resources.length;
+  meta.resourceTemplateCount = surface.templates.length;
+  checkSurface(ctx, surface, { anonymous });
 }
 
 function finishLock(ctx, meta, tools) {

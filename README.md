@@ -5,11 +5,12 @@
 `mcpready` does two jobs:
 
 - **`mcpready scan`** checks an MCP server you build.
-- **`mcpready local`** checks every MCP server, secret and skill that the AI tools on your computer use.
+- **`mcpready local`** checks every MCP server, secret, skill and AI rule file that the AI tools on your computer use.
+- **`mcpready merge`** combines one `local` report per laptop into a company-wide view: which MCP servers are in use where, which are not approved (shadow MCP), vulnerable packages and secrets copied between machines.
 
 `mcpready scan` checks a Model Context Protocol server against the [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28), the [NSA's MCP security guidance](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) (May 2026) and connector-directory review criteria. Every finding cites the rule it tests, so you can fix it, or show a buyer that you already did.
 
-- **48 checks**: OAuth discovery, audience binding, PKCE, tool poisoning, hidden Unicode, annotation honesty, protocol revision, plaintext secrets, known-vulnerable packages, exposed local servers, malicious skills, and more.
+- **53 checks**: OAuth discovery, audience binding, PKCE, tool poisoning, hidden Unicode, injection in prompts and resources, exposed files, annotation honesty, protocol revision, plaintext secrets, known-vulnerable packages, exposed local servers, malicious skills, backdoored AI rule files, and more.
 - **Local-first, no telemetry.** No account, no API key, and no external analysis service: findings are worked out on your machine. `mcpready scan` contacts only the server you name and the authorization server it advertises, and every report lists the hosts it contacted. `mcpready local` reads files and connects only to this computer's own addresses.
 - **Passive by default.** It reads only what any MCP client reads when it connects. Active tests are opt-in.
 - **Speaks both protocols**: the stateless 2026-07-28 revision and the older `initialize` handshake, over Streamable HTTP or stdio.
@@ -18,7 +19,7 @@
 - **Evidence a reviewer can check.** Each finding records what was observed, a `curl` command to reproduce it, a confidence level, what the check cannot tell you, and the [OWASP MCP Top 10](https://owasp.org/www-project-mcp-top-10/), NSA and NIST SP 800-53 requirements it relates to.
 - **Approval decisions, not just scores.** An approval policy turns a scan into a recorded PASS/FAIL, with risk acceptances that have an owner and an expiry date.
 - **Change tracking.** Compare with the last report to see new and resolved findings, and block only on what got worse.
-- **Reports for buyers**: a print-ready HTML report with a fingerprint anyone can verify, plus SARIF for GitHub code scanning, Markdown for PR summaries and exit codes you can gate on.
+- **Reports for buyers**: a print-ready HTML report with a fingerprint anyone can verify and an optional Ed25519 signature that proves who made it, plus SARIF for GitHub code scanning, Markdown for PR summaries and exit codes you can gate on.
 - **Zero dependencies.** Node.js 22 or newer (any supported LTS release: 22, 24 or 26) and nothing else.
 
 ```bash
@@ -42,7 +43,8 @@ npm run demo:local                                 # see a full report on a fake
 - **Unpinned packages** (`npx -y pkg`, `@latest`, `uvx pkg`, untagged Docker images) that change silently on update.
 - **Plain-HTTP and cloud-metadata URLs**, **config files other accounts can read**, and **auto-approved tool calls** (`trust: true`, `autoApprove`, `alwaysAllow`).
 - **MCP servers listening on this computer** that other devices on your network can reach without logging in.
-- **Agent skills** (`~/.claude/skills`, plugins, project skills) that hide text in invisible characters, pipe downloads into a shell, read credential files or tell the model to keep things from you.
+- **Agent skills** (Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot and `~/.agents` skill folders, plus Claude plugins) that hide text in invisible characters, pipe downloads into a shell, read credential files or tell the model to keep things from you.
+- **AI rule and instruction files** that every request reads: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` and `.cursor/rules`, `.github/copilot-instructions.md` and `.github/instructions`, Windsurf, Cline, Roo, Amazon Q, Continue, Kiro and Junie rules, Claude Code commands and agents, Codex prompts, VS Code prompt files, and nested `CLAUDE.md`/`AGENTS.md` in monorepos. It looks for invisible characters (the ["Rules File Backdoor"](https://pillar.security/blog/new-vulnerability-in-github-copilot-and-cursor-how-hackers-can-weaponize-code-agents)) and instructions that work against the user. Ordinary house rules such as `<important>` tags or a `curl … | sh` install line are flagged for review only, never as failures.
 
 | AI tool | Files read |
 | --- | --- |
@@ -56,7 +58,7 @@ npm run demo:local                                 # see a full report on a fake
 | Codex | `~/.codex/config.toml`, `.codex/config.toml` |
 | Cline, Roo Code, Antigravity, Zed | their MCP settings files |
 
-**Privacy:** by default `mcpready local` sends nothing off this computer: it reads config files and probes only this computer's own network addresses. `--connect` starts each configured stdio server and contacts each remote one to inspect its tools. That runs the commands in your configs, so only use it on configs you trust.
+**Privacy:** by default `mcpready local` sends nothing off this computer: it reads config files and probes only this computer's own network addresses. `--connect` starts each configured stdio server and contacts each remote one to inspect its tools, prompts and resources. That runs the commands in your configs, so only use it on configs you trust.
 
 ## What it catches
 
@@ -116,7 +118,9 @@ npm run demo:report
 
 ## Checks
 
-Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with `mcpready scan`.
+Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with `mcpready scan`. With `--connect`, `mcpready local` also runs the tool (`MCP-L`) and prompt/resource (`MCP-S`) checks on every configured server.
+
+**Prompts and resources (`MCP-S`).** Tools are not the only thing a server hands the model. `mcpready scan` also reads `prompts/list`, `resources/list` and `resources/templates/list`, then the text of up to 20 listed resources and of prompts that need no arguments. It flags invisible characters and injected instructions anywhere in them, resources that serve credential files (`~/.ssh`, `.aws/credentials`, `.env`…), templates such as `file:///{path}` that let a caller read any file, and URIs pointing at cloud metadata addresses. On a server that needs no login, any local file or internal URL it serves is flagged for review. Credential files are never read, and `--no-content` skips reading resource and prompt text entirely.
 
 | ID | Severity | What it checks |
 | --- | --- | --- |
@@ -131,6 +135,8 @@ Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with
 | MCP-N01 | high | [No MCP server is reachable from your network without login](https://www.oligo.security/blog/critical-rce-vulnerability-in-anthropic-mcp-inspector-cve-2025-49596) |
 | MCP-K01 | high | [Skills contain no hidden characters](https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-skill-supply-chain-attacks-20260624-csa/) |
 | MCP-K02 | high | [Skills contain no hidden instructions or risky commands](https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-skill-supply-chain-attacks-20260624-csa/) |
+| MCP-K03 | high | [AI rule and instruction files contain no hidden characters](https://pillar.security/blog/new-vulnerability-in-github-copilot-and-cursor-how-hackers-can-weaponize-code-agents) |
+| MCP-K04 | high | [AI rule and instruction files contain no hidden instructions or risky commands](https://pillar.security/blog/new-vulnerability-in-github-copilot-and-cursor-how-hackers-can-weaponize-code-agents) |
 | MCP-T01 | high | [Endpoint is served over HTTPS](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#communication-security) |
 | MCP-T02 | low | [HTTPS responses send Strict-Transport-Security](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#communication-security) |
 | MCP-A01 | medium | [Unauthenticated access is deliberate](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) |
@@ -158,6 +164,9 @@ Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with
 | MCP-L08 | info | [Risky parameters identified for review](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) |
 | MCP-L09 | info | [Input schemas reject unexpected properties](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) |
 | MCP-L10 | medium | [Tool definitions match the pinned lockfile](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) |
+| MCP-S01 | high | [No hidden characters in prompts or resources](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) |
+| MCP-S02 | high | [No instruction-like text in prompts or resources (indirect prompt injection)](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) |
+| MCP-S03 | high | [Resources do not expose secrets, the whole filesystem or cloud metadata](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) |
 | MCP-O01 | low | [A security contact is published (security.txt)](https://www.rfc-editor.org/rfc/rfc9116) |
 | MCP-X01 | high | [Invalid access tokens are rejected with 401](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling) |
 | MCP-X02 | high | [Tokens issued for another resource are rejected](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations#access-token-privilege-restriction) |
@@ -289,6 +298,43 @@ For a retest, pass the earlier assessment: `--previous assessment-old.json` mark
 
 `assessment.json` contains the full scan and every analyst decision under one fingerprint, so `mcpready verify assessment.json` proves neither was changed.
 
+## Company-wide audits (shadow MCP)
+
+Run `mcpready local` on every laptop (from Jamf, Intune, a login script or by hand), collect the JSON files in one folder, then combine them:
+
+```bash
+# On each machine (the same MCPREADY_FLEET_KEY everywhere; keep it out of the reports' folder)
+MCPREADY_FLEET_KEY="$FLEET_KEY" npx mcp-readiness local --format json --output "$(hostname).json"
+
+# Once, on your machine
+mcpready merge reports/ --approved approved.json --format html --output fleet-report.html --report json:fleet.json
+npm run demo:fleet -- --format html --output fleet-report.html   # try it on eight fake laptops
+```
+
+The fleet report (sample: [`examples/fleet-report.html`](examples/fleet-report.html)) shows:
+
+- **How exposed the company is**: machines with serious problems, MCP servers in use and on how many machines, and an ordered "what to do first" list.
+- **Shadow MCP**: every server not on your approved list. `approved.json` is a JSON list such as `["npm:@modelcontextprotocol/*", "url:https://mcp.linear.app/*"]`; patterns match the server's package (`npm:`, `pypi:`, `docker:`), URL (`url:`) or name.
+- **Known-vulnerable and malicious packages** by machine, and packages that are not pinned to a version.
+- **Secrets copied between machines** (a shared team token, for example). With `MCPREADY_FLEET_KEY` set, each machine stores only an HMAC fingerprint of each secret: the same secret gives the same fingerprint, but the secret cannot be recovered from it without the key, and secret values never leave the machine. Without the key this section says "not checked" rather than "none".
+- **Problems across the fleet**, the machines table, agent skills by how widely they are installed, and AI rule files by tool.
+
+Every machine report is checked against its fingerprint before it is counted; edited reports are left out and listed (`--allow-unverified` includes them, marked). The newest report per machine wins. `--public-key it.pub` accepts only reports signed with that key.
+
+## Signed reports
+
+A fingerprint shows a report was not edited. A signature also shows **who** made it. Signatures use Ed25519 from Node's built-in `crypto`, offline.
+
+```bash
+mcpready keygen harborlight                      # harborlight.key (private, mode 600) and harborlight.pub
+mcpready local --format json --output scan.json --sign-key harborlight.key --signer "Harbor Light Security"
+mcpready assess scan.json --review review.json --report json:assessment.json --sign-key harborlight.key --signer "Harbor Light Security"
+mcpready sign fleet.json --sign-key harborlight.key   # sign a finished file
+mcpready verify assessment.json --public-key harborlight.pub
+```
+
+`--sign-key` works with `scan`, `local`, `assess` and `merge`. The signature covers the document's kind, fingerprint, signing time and signer name, so none of them can be swapped. Give clients your `.pub` file through a separate channel (your website, a contract or email). `verify` without `--public-key` checks the signature against the key embedded in the file, which proves it was not edited since signing but not who signed it. Draft assessments and edited reports are never signed.
+
 ## Approval policy
 
 A policy file records what your organization requires before a server is connected to company data.
@@ -389,7 +435,12 @@ Findings appear in the **Security → Code scanning** tab and in the job summary
 | `--timeout <ms>` | Per-request timeout (default 10000) |
 | `--verbose` | Show passing details and skipped checks |
 
-Other commands: `mcpready profiles`, `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready verify <report.json>`.
+| `--no-content` | Don't read resource contents or prompt text (lists are still checked) |
+| `--sign-key <key>` / `--signer <name>` | Sign the JSON report (`scan`, `local`, `assess`, `merge`) |
+| `--no-rules` / `--rules <dir>` | `local`: skip AI rule files, or scan another folder of them |
+| `--machine <name>` | `local`: machine name in the report (default: hostname) |
+
+Other commands: `mcpready profiles`, `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready verify <file.json> [--public-key key.pub]`, `mcpready keygen [name]`, `mcpready sign <file.json> --sign-key <key>`, `mcpready merge <reports…>`.
 
 Exit codes: `0` nothing failed at or above `--fail-on` (or the policy decision is PASS), `1` it did (or FAIL), `2` the scan could not run or a policy or baseline file is invalid.
 
@@ -406,14 +457,16 @@ A grade describes the tests run at the time shown. It is not a guarantee that no
 - Behaviour inside your tools (SSRF, injection, authorization per record) needs a code review or a guided test; `mcpready` flags the parameters to look at (MCP-L08).
 - Token audience validation is only proven when you supply `--foreign-token`.
 - Each finding carries a confidence level. Medium and low confidence findings (for example pattern-based tool-poisoning detection) should be confirmed by a person before you act on them.
-- Text-pattern checks catch common tool-poisoning phrasing, not every possible wording.
+- Text-pattern checks catch common tool-poisoning and prompt-injection phrasing, not every possible wording.
+- Prompt and resource checks read up to 20 listed resources and only prompts without required arguments; content reachable only through templates is not fetched.
+- A fleet report covers only the machines that sent a report.
 - `mcpready local` knows the advisories listed in `src/local/packages.js`; it is not a full vulnerability database.
 - Network exposure is detected by connecting to this computer's own network addresses, so a firewall that blocks other devices may still let the check through.
 
 ## Development
 
 ```bash
-npm test             # 38 tests: demo servers, a fake risky home folder, parsers, policies, reports and the CLI
+npm test             # 58 tests: demo servers, fake home folders and laptops, parsers, policies, signing, reports and the CLI
 npm run demo:report  # sample HTML evidence reports in mcpready-demo/
 ```
 

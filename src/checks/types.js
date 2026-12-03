@@ -55,6 +55,10 @@ export const TYPE_BY_ID = {
   'MCP-L08': 'hardening',
   'MCP-L09': 'hardening',
   'MCP-L10': 'vulnerability', // unreviewed change to what the model is told
+  // Prompts & resources
+  'MCP-S01': 'vulnerability', // hidden instructions
+  'MCP-S02': 'vulnerability', // indirect prompt injection
+  'MCP-S03': 'vulnerability', // secrets or metadata readable through resources
   // Operations
   'MCP-O01': 'hardening',
   // Active tests
@@ -80,4 +84,6 @@ export const TYPE_BY_ID = {
   'MCP-N01': 'vulnerability',
   'MCP-K01': 'vulnerability',
   'MCP-K02': 'vulnerability',
+  'MCP-K03': 'vulnerability', // rules file backdoor
+  'MCP-K04': 'vulnerability',
 };

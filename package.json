@@ -18,7 +18,8 @@
     "demo:good": "node fixtures/good-server.mjs",
     "demo:bad": "node fixtures/bad-server.mjs",
     "demo:local": "node fixtures/demo-home.mjs",
-    "demo:report": "node fixtures/demo-report.mjs"
+    "demo:report": "node fixtures/demo-report.mjs",
+    "demo:fleet": "node fixtures/demo-fleet.mjs"
   },
   "engines": {
     "node": ">=22"

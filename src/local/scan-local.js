@@ -3,7 +3,8 @@
 // --connect is given.
 
 import { readFileSync, statSync, existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
+import { createHmac } from 'node:crypto';
 import { dirname, relative, isAbsolute, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Results } from '../results.js';
@@ -18,6 +19,8 @@ import { findSecretsInServer, secretFixHint, redactText, mask } from './secrets.
 import { launchedPackage, advisoriesFor } from './packages.js';
 import { probeListeners } from './ports.js';
 import { skillRoots, scanSkills } from './skills.js';
+import { ruleFiles, scanRuleFiles } from './rules.js';
+import { gatherSurface, checkSurface, skipSurface, mergeSurfaces } from '../checks/surface.js';
 
 export async function scanLocal(options = {}) {
   const home = options.home || homedir();
@@ -48,7 +51,7 @@ export async function scanLocal(options = {}) {
   for (const f of files.filter((x) => x.error)) notes.push(`Could not parse ${f.display}: ${f.error}`);
 
   // 2. Config checks
-  checkSecrets(results, files, servers, home);
+  const secretFingerprints = checkSecrets(results, files, servers, home, options.fleetKey);
   checkUrls(results, servers);
   checkPackages(results, servers);
   checkPermissions(results, files, options.platform || process.platform);
@@ -82,20 +85,42 @@ export async function scanLocal(options = {}) {
     }
   }
 
-  // 5. Optional: connect and inspect tools
+  // 5. AI rule and instruction files
+  if (options.rules === false) {
+    results.add('MCP-K03', 'skip', 'Rule-file scanning turned off (--no-rules).');
+    results.add('MCP-K04', 'skip', 'Rule-file scanning turned off (--no-rules).');
+  } else {
+    const rf = ruleFiles({ home, project, platform: options.platform, appData: options.appData ?? process.env.APPDATA, extra: options.ruleDirs || [] });
+    options._rules = rf;
+    if (!rf.length) {
+      results.add('MCP-K03', 'skip', 'No AI rule or instruction files found.');
+      results.add('MCP-K04', 'skip', 'No AI rule or instruction files found.');
+    } else {
+      const r = scanRuleFiles(rf, show);
+      const tools = [...new Set(rf.map((f) => f.tool))].join(', ');
+      results.add('MCP-K03', r.hidden.length ? 'fail' : 'pass', r.hidden.length ? `Invisible characters in ${r.hidden.length} place(s) across AI rule files.` : `${rf.length} rule file(s) checked (${tools}); no hidden characters.`, { details: r.hidden, locations: r.locations });
+      const status = r.strong.length ? 'fail' : r.weak.length ? 'warn' : 'pass';
+      results.add('MCP-K04', status, r.strong.length ? `${r.strong.length} instruction(s) in rule files that work against the user.` : r.weak.length ? `${r.weak.length} passage(s) in rule files worth a human look.` : `${rf.length} rule file(s) checked; nothing risky found.`, { details: [...r.strong, ...r.weak] });
+    }
+  }
+
+  // 6. Optional: connect and inspect tools
   if (options.connect) await connectAndInspect(results, servers, notes, options);
 
   const inventory = files.map((f) => ({
     client: f.client, scope: f.scope, file: f.display, error: f.error,
-    servers: f.entries.map((e) => ({ name: e.name, origin: e.origin, transport: e.server.transport, target: inventoryTarget(e.server), disabled: e.server.disabled })),
+    servers: f.entries.map((e) => ({ name: e.name, origin: e.origin, transport: e.server.transport, target: inventoryTarget(e.server), disabled: e.server.disabled, ...(packageOf(e.server) ? { package: packageOf(e.server) } : {}), ...(e.server.url ? { url: redactUrl(e.server.url) } : {}) })),
   }));
 
   return {
     meta: {
       tool: `mcpready ${VERSION}`, kind: 'local', target: 'this computer', host: process.platform,
+      machine: options.machine || hostname(),
+      ...(options.fleetKey ? { secretFingerprints } : {}),
       startedAt: options.startedAt || new Date().toISOString(), finishedAt: new Date().toISOString(),
       inventory, listeners: options._listeners || null, skills: (options._skills || []).map((s) => ({ name: s.name, dir: show(s.dir) })),
       serverCount: servers.length, fileCount: files.length, clientCount: new Set(files.map((f) => f.client)).size,
+      ruleFiles: (options._rules || []).map((f) => ({ file: show(f.path), tool: f.tool, scope: f.scope })),
       project: project ? show(project) : null, connected: Boolean(options.connect),
     },
     results: results.items,
@@ -103,6 +128,11 @@ export async function scanLocal(options = {}) {
     notes,
     trace: [],
   };
+}
+
+function packageOf(server) {
+  const p = launchedPackage(server.command, server.args);
+  return p ? { ecosystem: p.ecosystem, name: p.name, version: p.version || null, pinned: Boolean(p.pinned) } : undefined;
 }
 
 function tidyPath(p, home) {
@@ -140,7 +170,15 @@ function gitTracked(file) {
   return r.status === 0;
 }
 
-function checkSecrets(results, files, servers, home) {
+// With a fleet key (MCPREADY_FLEET_KEY), each secret gets a keyed
+// fingerprint: the same secret on two laptops gives the same value, but the
+// value cannot be turned back into the secret without the key.
+function fleetFingerprint(key, raw) {
+  return createHmac('sha256', key).update(String(raw)).digest('hex').slice(0, 20);
+}
+
+function checkSecrets(results, files, servers, home, fleetKey) {
+  const fingerprints = [];
   const plain = [];
   const committed = [];
   const locations = [];
@@ -150,19 +188,21 @@ function checkSecrets(results, files, servers, home) {
       const line = `${label(s)} · ${h.field}: ${h.label} (${h.masked}) → ${secretFixHint(s.file.client, h.key)}`;
       plain.push(line);
       locations.push({ file: s.file.display, line: 1 });
+      if (fleetKey && h.raw) fingerprints.push({ fp: fleetFingerprint(fleetKey, h.raw), label: h.label, masked: h.masked, where: `${label(s)} · ${h.field}` });
       if (s.file.scope === 'project' && gitTracked(s.file.path)) committed.push(`${s.file.display} → ${s.name} · ${h.field}: ${h.label} (${h.masked})`);
     }
   }
   if (!servers.length) {
     results.add('MCP-C01', 'skip', 'No MCP servers configured.');
     results.add('MCP-C02', 'skip', 'No MCP servers configured.');
-    return;
+    return fingerprints;
   }
   results.add('MCP-C01', plain.length ? 'fail' : 'pass', plain.length ? `${plain.length} secret(s) stored in plain text.` : `No plaintext secrets in ${servers.length} server definition(s).`, { details: plain, locations });
   const projectFiles = files.filter((f) => f.scope === 'project' && f.entries.length);
   if (!projectFiles.length) results.add('MCP-C02', 'skip', 'No project-level MCP configs in this folder.');
   else results.add('MCP-C02', committed.length ? 'fail' : 'pass', committed.length ? `${committed.length} secret(s) are in a config file tracked by git.` : 'No secrets in git-tracked project configs.', { details: committed });
   void home;
+  return fingerprints;
 }
 
 const METADATA_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', '100.100.100.200', 'fd00:ec2::254', '[fd00:ec2::254]']);
@@ -268,6 +308,8 @@ function checkListeners(results, listeners) {
 async function connectAndInspect(results, servers, notes, options) {
   const tools = [];
   const errors = [];
+  const surfaces = [];
+  const readContent = options.readContent !== false;
   for (const s of servers.filter((x) => !x.server.disabled)) {
     const prefix = (t) => ({ ...t, name: `${s.name}/${t.name}` });
     try {
@@ -278,6 +320,8 @@ async function connectAndInspect(results, servers, notes, options) {
         if (!conn.connected) { errors.push(`${s.name}: ${conn.authRequired ? 'requires login (skipped)' : conn.error}`); continue; }
         const l = await c.listTools();
         tools.push(...l.tools.map(prefix));
+        surfaces.push({ server: s.name, surface: await gatherSurface(c, { readContent }) });
+        await c.close();
       } else if (s.server.command) {
         const env = Object.fromEntries(Object.entries(s.server.env).map(([k, v]) => [k, String(v)]));
         const c = new StdioMcpClient({ command: s.server.command, args: s.server.args }, { timeoutMs: options.timeoutMs || 15000, env });
@@ -285,6 +329,7 @@ async function connectAndInspect(results, servers, notes, options) {
         if (!conn.connected) { errors.push(`${s.name}: ${conn.error}`); await c.close(); continue; }
         const l = await c.listTools();
         tools.push(...l.tools.map(prefix));
+        surfaces.push({ server: s.name, surface: await gatherSurface(c, { readContent }) });
         await c.close();
       }
     } catch (e) { errors.push(`${s.name}: ${e.message}`); }
@@ -295,4 +340,6 @@ async function connectAndInspect(results, servers, notes, options) {
   checkTools(ctx, tools, tools.length ? null : 'no tools retrieved');
   // Prefixed names ("server/tool") are not real tool names; drop the naming check.
   results.items.splice(before, results.items.length - before, ...results.items.slice(before).filter((r) => r.id !== 'MCP-L02'));
+  if (surfaces.length) checkSurface({ results }, mergeSurfaces(surfaces), { anonymous: false });
+  else skipSurface({ results }, 'No server could be inspected.');
 }

@@ -109,22 +109,6 @@ export class HttpMcpClient {
     return { connected: false, error: `server did not answer server/discover or initialize (${detail})`, response: init };
   }
 
-  async listTools() {
-    const tools = [];
-    let cursor;
-    for (let page = 0; page < 25; page++) {
-      const r = await this.send('tools/list', cursor ? { cursor } : {});
-      if (!r.ok) return { tools, error: r.error };
-      if (r.message?.error) return { tools, error: r.message.error.message || 'tools/list returned an error', rpcError: r.message.error };
-      const result = r.message?.result;
-      if (!result) return { tools, error: `tools/list returned no result (HTTP ${r.status})` };
-      if (Array.isArray(result.tools)) tools.push(...result.tools);
-      cursor = result.nextCursor;
-      if (!cursor) break;
-    }
-    return { tools };
-  }
-
   async close() {
     if (this.mode === 'legacy' && this.sessionId) {
       await httpRequest(this.url, { method: 'DELETE', headers: this.headersFor('', { modern: false }), timeoutMs: 3000 });
@@ -218,22 +202,6 @@ export class StdioMcpClient {
     return { connected: false, error: init.error || init.message?.error?.message || 'server did not answer server/discover or initialize' };
   }
 
-  async listTools() {
-    const tools = [];
-    let cursor;
-    for (let page = 0; page < 25; page++) {
-      const r = await this.send('tools/list', cursor ? { cursor } : {});
-      if (!r.ok) return { tools, error: r.error };
-      if (r.message?.error) return { tools, error: r.message.error.message, rpcError: r.message.error };
-      const result = r.message?.result;
-      if (!result) return { tools, error: 'tools/list returned no result' };
-      if (Array.isArray(result.tools)) tools.push(...result.tools);
-      cursor = result.nextCursor;
-      if (!cursor) break;
-    }
-    return { tools };
-  }
-
   async close() {
     if (this.proc && !this.exited) {
       this.proc.stdin.end();
@@ -241,3 +209,48 @@ export class StdioMcpClient {
     }
   }
 }
+
+// Listing and reading shared by both transports. A server that does not
+// offer a feature answers -32601 (method not found): that is "not offered",
+// not an error.
+const NOT_OFFERED = new Set([-32601]);
+
+async function listAll(client, method, key) {
+  const items = [];
+  let cursor;
+  for (let page = 0; page < 25; page++) {
+    const r = await client.send(method, cursor ? { cursor } : {});
+    if (!r.ok) return { [key]: items, error: r.error };
+    if (r.message?.error) {
+      const e = r.message.error;
+      return { [key]: items, error: e.message || `${method} returned an error`, rpcError: e, notOffered: NOT_OFFERED.has(e.code) || /not (found|supported)|unknown method/i.test(String(e.message || '')) };
+    }
+    const result = r.message?.result;
+    if (!result) return { [key]: items, error: `${method} returned no result${r.status ? ` (HTTP ${r.status})` : ''}` };
+    if (Array.isArray(result[key])) items.push(...result[key]);
+    cursor = result.nextCursor;
+    if (!cursor) break;
+  }
+  return { [key]: items };
+}
+
+const Listing = {
+  listTools() { return listAll(this, 'tools/list', 'tools'); },
+  listPrompts() { return listAll(this, 'prompts/list', 'prompts'); },
+  listResources() { return listAll(this, 'resources/list', 'resources'); },
+  listResourceTemplates() { return listAll(this, 'resources/templates/list', 'resourceTemplates'); },
+  async readResource(uri) {
+    const r = await this.send('resources/read', { uri }, { name: uri });
+    if (!r.ok) return { error: r.error };
+    if (r.message?.error) return { error: r.message.error.message || 'resources/read returned an error' };
+    return { contents: Array.isArray(r.message?.result?.contents) ? r.message.result.contents : [] };
+  },
+  async getPrompt(name) {
+    const r = await this.send('prompts/get', { name, arguments: {} }, { name });
+    if (!r.ok) return { error: r.error };
+    if (r.message?.error) return { error: r.message.error.message || 'prompts/get returned an error' };
+    return { messages: Array.isArray(r.message?.result?.messages) ? r.message.result.messages : [], description: r.message?.result?.description };
+  },
+};
+Object.assign(HttpMcpClient.prototype, Listing);
+Object.assign(StdioMcpClient.prototype, Listing);

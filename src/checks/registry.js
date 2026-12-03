@@ -15,6 +15,8 @@ export const REF = {
   securityAudience: `${SPEC}/basic/authorization/security-considerations#access-token-privilege-restriction`,
   transports: `${SPEC}/basic/transports`,
   tools: `${SPEC}/server/tools`,
+  prompts: `${SPEC}/server/prompts`,
+  resources: `${SPEC}/server/resources`,
   stateless: 'https://blog.modelcontextprotocol.io/posts/2026-07-28/',
   bestPractices: 'https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices',
   nsa: 'https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf',
@@ -88,6 +90,14 @@ export const CHECKS = [
   { id: 'MCP-L10', category: 'Tools', severity: 'medium', title: 'Tool definitions match the pinned lockfile',
     ref: REF.bestPractices, fix: 'Review every changed definition, then re-pin with --update-lock. Silent changes are how "rug-pull" attacks work.' },
 
+  // ── Prompts & resources ─────────────────────────────────────────────────
+  { id: 'MCP-S01', category: 'Prompts & resources', severity: 'high', title: 'No hidden characters in prompts or resources',
+    ref: REF.nsa, fix: 'Remove zero-width, bidirectional-control and Unicode tag characters from prompt and resource names, descriptions and content.' },
+  { id: 'MCP-S02', category: 'Prompts & resources', severity: 'high', title: 'No instruction-like text in prompts or resources (indirect prompt injection)',
+    ref: REF.bestPractices, fix: 'Prompts and resources reach the model as context. Remove text that tells the model to ignore instructions, hide actions or read secrets; treat user-supplied resource content as untrusted.' },
+  { id: 'MCP-S03', category: 'Prompts & resources', severity: 'high', title: 'Resources do not expose secrets, the whole filesystem or cloud metadata',
+    ref: REF.resources, fix: 'Validate every resource URI against an allow-list of folders, never serve credential files, and require login before serving local files or internal URLs.' },
+
   // ── Operations ──────────────────────────────────────────────────────────
   { id: 'MCP-O01', category: 'Operations', severity: 'low', title: 'A security contact is published (security.txt)',
     ref: REF.rfc9116, fix: 'Publish /.well-known/security.txt with a Contact line. Directory terms require prompt response to security issues.' },
@@ -119,6 +129,7 @@ const LOCAL_REF = {
   cursorSecrets: 'https://cursor.com/docs/mcp#config-interpolation',
   vscodeInputs: 'https://code.visualstudio.com/docs/copilot/reference/mcp-configuration',
   inspectorCve: 'https://www.oligo.security/blog/critical-rce-vulnerability-in-anthropic-mcp-inspector-cve-2025-49596',
+  rulesBackdoor: 'https://pillar.security/blog/new-vulnerability-in-github-copilot-and-cursor-how-hackers-can-weaponize-code-agents',
   skills: 'https://labs.cloudsecurityalliance.org/research/csa-research-note-ai-skill-supply-chain-attacks-20260624-csa/',
 };
 
@@ -146,8 +157,12 @@ CHECKS.push(
     ref: LOCAL_REF.skills, fix: 'Remove the skill or the invisible characters; they can hide instructions from you but not from the model.' },
   { id: 'MCP-K02', category: 'Skills', severity: 'high', title: 'Skills contain no hidden instructions or risky commands',
     ref: LOCAL_REF.skills, fix: 'Read the flagged lines. Remove skills that pipe downloads into a shell, read credential files or tell the model to hide actions.' },
+  { id: 'MCP-K03', category: 'Rule files', severity: 'high', title: 'AI rule and instruction files contain no hidden characters',
+    ref: LOCAL_REF.rulesBackdoor, fix: 'Delete the invisible characters (or the file) and review the last commits that touched it. Rule files are read on every request, so hidden text steers every answer.' },
+  { id: 'MCP-K04', category: 'Rule files', severity: 'high', title: 'AI rule and instruction files contain no hidden instructions or risky commands',
+    ref: LOCAL_REF.rulesBackdoor, fix: 'Read the flagged lines and remove anything that tells the assistant to hide actions, ignore instructions, read secrets or run downloaded code. Review rule files like code.' },
 );
 
 export const CHECK_BY_ID = Object.fromEntries(CHECKS.map((c) => [c.id, c]));
-export const CATEGORY_ORDER = ['Configs', 'Listeners', 'Skills', 'Transport', 'Authorization', 'Protocol', 'Tools', 'Operations', 'Active tests', 'Repository'];
+export const CATEGORY_ORDER = ['Configs', 'Listeners', 'Skills', 'Rule files', 'Transport', 'Authorization', 'Protocol', 'Tools', 'Prompts & resources', 'Operations', 'Active tests', 'Repository'];
 export const SEVERITY_WEIGHT = { high: 10, medium: 5, low: 2, info: 0 };

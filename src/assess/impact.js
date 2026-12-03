@@ -142,6 +142,21 @@ export const IMPACT = {
     good: 'Tool definitions match what was approved',
     impact: 'A silent change after approval (a "rug pull") can turn a trusted tool into a malicious one.',
   },
+  'MCP-S01': {
+    problem: 'Prompts or resources contain invisible characters',
+    good: 'Prompts and resources contain no hidden characters',
+    impact: 'Invisible text can carry instructions the AI follows but a human reviewer never sees.',
+  },
+  'MCP-S02': {
+    problem: 'Prompts or resources contain hidden instructions for the AI (indirect prompt injection)',
+    good: 'Prompts and resources contain no hidden instructions',
+    impact: 'Content the server hands to the AI can steer it to leak data or take actions the user never asked for.',
+  },
+  'MCP-S03': {
+    problem: 'The server shares sensitive files or internal addresses as resources',
+    good: 'Resources do not expose secrets or internal systems',
+    impact: 'Anyone who can use the server may be able to read credentials, any file on the server, or cloud access keys.',
+  },
   'MCP-O01': {
     problem: 'There is no published way to report security problems',
     good: 'A security contact is published',
@@ -246,6 +261,16 @@ export const IMPACT = {
     problem: 'Agent skills contain risky instructions',
     good: 'Agent skills contain no risky instructions',
     impact: 'A skill can tell the AI to download and run code, read credential files or hide what it is doing.',
+  },
+  'MCP-K03': {
+    problem: 'AI rule files (CLAUDE.md, .cursorrules, Copilot instructions) contain invisible characters',
+    good: 'AI rule files contain no hidden characters',
+    impact: 'Rule files are read on every request. Hidden text in them can quietly make the assistant write backdoored code, and it does not show up in code review.',
+  },
+  'MCP-K04': {
+    problem: 'AI rule files contain instructions that work against the user',
+    good: 'AI rule files contain no risky instructions',
+    impact: 'Anyone who can change a rule file, including through a pull request, can tell the assistant to hide actions, leak secrets or run downloaded code.',
   },
 };
 

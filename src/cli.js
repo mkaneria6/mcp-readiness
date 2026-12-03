@@ -23,7 +23,8 @@ import { exitCodeFor, score } from './score.js';
 import { CHECKS, CATEGORY_ORDER } from './checks/registry.js';
 import { VERSION } from './version.js';
 import { initReviewCommand, assessCommand } from './assess/cli-assess.js';
-import { isAssessment, verifyAssessment } from './assess/review.js';
+import { keygenCommand, signCommand, verifyCommand, mergeCommand, maybeSign } from './cli-trust.js';
+import { loadPrivateKey } from './sign.js';
 
 const HELP = `mcpready ${VERSION} — scan an MCP server for enterprise readiness
 
@@ -31,13 +32,32 @@ Usage
   mcpready scan <url>                 Scan a remote (Streamable HTTP) MCP server
   mcpready scan --stdio "<command>"   Start a local stdio server and scan it
   mcpready scan --repo <dir>          Static checks on the server's source code
-  mcpready local                      Check every MCP server your AI tools use on this computer
+  mcpready local                      Check every MCP server, skill and AI rule file your AI tools use
                                       (Claude, Cursor, VS Code, Windsurf, Codex, Gemini, Copilot, Cline…)
   mcpready checks                     List every check and the rule it cites
   mcpready frameworks                 Show which checks map to OWASP MCP Top 10, NSA and NIST
   mcpready profiles                   Show the deployment profiles and what each one changes
   mcpready init-policy [file]         Write a starter approval policy (mcpready.policy.json)
-  mcpready verify <report.json>       Check that a shared JSON report or assessment was not edited
+  mcpready verify <file.json>         Check that a JSON report, assessment or fleet report was not edited
+                                      (--public-key <signer.pub> also checks who signed it)
+
+Fleet audits (one "mcpready local --format json" per machine, then combine)
+  mcpready merge <reports or folders…>
+                                      Company-wide view: MCP servers in use and where, shadow
+                                      (unapproved) servers, vulnerable packages, secrets reused
+                                      across machines, the problems failing most
+    --approved <approved.json>        JSON list of approved servers, e.g. ["npm:@modelcontextprotocol/*",
+                                      "url:https://mcp.linear.app/*"]; everything else is shadow MCP
+    --public-key <key.pub>            Only accept machine reports signed with this key
+    --allow-unverified                Include reports whose fingerprint or signature fails (marked)
+    --format html|json|terminal, --output <file>, --report json:<file>
+
+Signing (Ed25519, offline)
+  mcpready keygen [name]              Create name.key (private) and name.pub (share with clients)
+  mcpready sign <file.json> --sign-key <name.key> [--signer "Firm"]
+                                      Sign a finished report, assessment or fleet report
+  --sign-key <name.key> --signer "Firm"
+                                      Sign while creating: works with scan, local, assess and merge
 
 Client assessments (scan, then a person reviews every flag, then a report)
   mcpready init-review <scan.json> [review.json]
@@ -73,6 +93,7 @@ Options
   --fail-on-new            Exit 1 if --baseline shows new findings at or above --fail-on
   --prepared-for <name>    Client or buyer name shown on HTML reports
   --assessor <name>        Person or firm shown as the assessor on HTML reports
+  --no-content             Don't read resource contents or prompt text (lists are still checked)
   --timeout <ms>           Per-request timeout (default 10000)
   --verbose                Show passed details and skipped checks
 
@@ -82,6 +103,14 @@ Options for "local"
   --no-ports               Don't look for MCP servers listening on this computer
   --no-skills              Don't scan agent skills
   --skills <dir>           Also scan skills in this folder, repeatable
+  --no-rules               Don't scan AI rule files (CLAUDE.md, AGENTS.md, .cursorrules,
+                           Copilot instructions, Windsurf/Cline/Roo/Kiro rules…)
+  --rules <dir>            Also scan rule files in this folder, repeatable
+  --machine <name>         Name this machine in the report (default: its hostname)
+  MCPREADY_FLEET_KEY=…     Environment variable. When the same value is set on every
+                           machine, secrets get keyed fingerprints so "mcpready merge"
+                           can find a secret copied between machines. The secret itself
+                           never leaves the machine.
   --connect                Start/contact each configured server to inspect its tools.
                            This RUNS the configured commands; use only with configs you trust.
   -v, --version            Print the version
@@ -131,6 +160,9 @@ export async function main(argv) {
         'no-skills': { type: 'boolean' },
         skills: { type: 'string', multiple: true },
         connect: { type: 'boolean' },
+        'no-content': { type: 'boolean' },
+        'no-rules': { type: 'boolean' },
+        rules: { type: 'string', multiple: true },
         home: { type: 'string' },
         policy: { type: 'string' },
         profile: { type: 'string' },
@@ -141,6 +173,12 @@ export async function main(argv) {
         review: { type: 'string' },
         previous: { type: 'string' },
         draft: { type: 'boolean' },
+        'sign-key': { type: 'string' },
+        signer: { type: 'string' },
+        'public-key': { type: 'string' },
+        approved: { type: 'string' },
+        'allow-unverified': { type: 'boolean' },
+        machine: { type: 'string' },
         version: { type: 'boolean', short: 'v' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -191,23 +229,14 @@ export async function main(argv) {
     process.stdout.write(`Wrote ${file}. Edit it, then run: mcpready scan <url> --policy ${file}\n`);
     return 0;
   }
-  if (command === 'verify') {
-    if (!url) { process.stderr.write('Usage: mcpready verify <report.json>\n'); return 2; }
-    let doc;
-    try { doc = JSON.parse(readFileSync(url, 'utf8')); } catch (e) { process.stderr.write(`mcpready: could not read ${url}: ${e.message}\n`); return 2; }
-    if (isAssessment(doc)) {
-      const v = verifyAssessment(doc);
-      process.stdout.write(v.ok ? `OK  ${doc.meta.assessmentId}: assessment and its scan ${doc.scan.meta.reportId} match their fingerprints.\n` : `MISMATCH  ${doc.meta?.assessmentId || url}: ${v.reason}.\n`);
-      return v.ok ? 0 : 1;
-    }
-    const v = verifyReport(doc);
-    process.stdout.write(v.ok ? `OK  ${doc.meta.reportId}: content matches its fingerprint.\n` : `MISMATCH  ${doc.meta?.reportId || url}: ${v.reason}.\n`);
-    return v.ok ? 0 : 1;
-  }
   const out = (t) => process.stdout.write(t);
   const errOut = (t) => process.stderr.write(t);
   if (command === 'init-review') return initReviewCommand(positionals, out, errOut);
   if (command === 'assess') return assessCommand(positionals, o, out, errOut);
+  if (command === 'keygen') return keygenCommand(positionals, out, errOut);
+  if (command === 'sign') return signCommand(positionals, o, out, errOut);
+  if (command === 'verify') return verifyCommand(positionals, o, out, errOut);
+  if (command === 'merge') return mergeCommand(positionals, o, out, errOut);
   if (command !== 'scan' && command !== 'local') {
     process.stderr.write(`Unknown command "${command}".\n\n${HELP}`);
     return 2;
@@ -269,6 +298,10 @@ export async function main(argv) {
     return 2;
   }
 
+  if (o['sign-key']) {
+    try { loadPrivateKey(o['sign-key']); } catch (e) { process.stderr.write(`mcpready: ${e.message}\n`); return 2; }
+  }
+
   let report;
   try {
     if (command === 'local') {
@@ -280,6 +313,11 @@ export async function main(argv) {
         skills: !o['no-skills'],
         skillDirs: (o.skills || []).map((d) => resolve(d)),
         connect: Boolean(o.connect),
+        rules: !o['no-rules'],
+        ruleDirs: (o.rules || []).map((d) => resolve(d)),
+        readContent: !o['no-content'],
+        machine: o.machine,
+        fleetKey: process.env.MCPREADY_FLEET_KEY || undefined,
         timeoutMs: o.timeout ? Number(o.timeout) : undefined,
       });
     } else report = await scan({
@@ -292,6 +330,7 @@ export async function main(argv) {
       foreignToken: o['foreign-token'],
       lockPath: o.lock || 'mcp-tools.lock.json',
       updateLock: Boolean(o['update-lock']),
+      readContent: !o['no-content'],
       timeoutMs: o.timeout ? Number(o.timeout) : 10000,
     });
   } catch (e) {
@@ -306,6 +345,7 @@ export async function main(argv) {
   if (baseline) compareWithBaseline(report, baseline, o.baseline);
   if (policy) applyPolicy(report, o['fail-on-new'] ? { ...policy, blockNewFindings: true } : policy);
   finalizeReport(report);
+  maybeSign(report, o);
 
   const render = (fmt, opts = {}) => {
     if (fmt === 'json') return JSON.stringify(report, null, 2);

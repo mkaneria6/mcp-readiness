@@ -13,6 +13,7 @@
 
 import { PRIORITIES, PRIORITY_INFO } from '../assess/review.js';
 import { OWASP_MCP, NSA_CSI, NIST } from '../checks/frameworks.js';
+import { describeSignature } from '../sign.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -320,6 +321,7 @@ ${owasp}
   <tr><th scope="row">Assessment SHA-256</th><td class="mono">${esc(m.sha256)}</td></tr>
   <tr><th scope="row">Scan report</th><td class="mono">${esc(m.scan.reportId)} · ${esc(m.scan.tool)}</td></tr>
   <tr><th scope="row">Scan SHA-256</th><td class="mono">${esc(m.scan.sha256)} ${m.scan.verified ? '<span class="p-none prio">✓ verified</span>' : '<span class="p-high prio">✗ does not match</span>'}</td></tr>
+  <tr><th scope="row">Digital signature</th><td>${a.signature ? `${esc(describeSignature(a.signature))}. Confirm it with <code>mcpready verify assessment.json --public-key &lt;assessor's key&gt;.pub</code>, using the public key the assessor gave you separately.` : 'Not signed. The fingerprint above still shows whether the file was changed.'}</td></tr>
   ${m.scan.score ? `<tr><th scope="row">Automated score</th><td>${esc(m.scan.score.grade)} (${esc(m.scan.score.value)}/100) before analyst review</td></tr>` : ''}
 </table>
 <p class="sub">The assessment file (assessment.json) contains the full scan and every analyst decision. Anyone can confirm neither was changed with <code>npx mcp-readiness verify assessment.json</code>.</p>

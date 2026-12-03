@@ -3,13 +3,14 @@
 
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, extname, sep } from 'node:path';
-import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags } from '../checks/tools.js';
+import { POISON_STRONG, excerpt } from '../checks/tools.js';
+import { hiddenIn } from '../checks/text.js';
 
 const SCRIPT_EXT = new Set(['.sh', '.bash', '.zsh', '.py', '.js', '.mjs', '.cjs', '.ts', '.rb', '.ps1', '.md']);
 const MAX_FILES = 2000;
 const MAX_BYTES = 512 * 1024;
 
-const RISKY = [
+export const RISKY = [
   { re: /\b(curl|wget|iwr|Invoke-WebRequest)\b[^\n|]{0,200}\|\s*(sudo\s+)?(ba|z|da)?sh\b/i, label: 'pipes a download straight into a shell', strong: true },
   { re: /base64\s+(-d|--decode|-D)[^\n]{0,120}\|\s*(ba|z)?sh\b|exec\s*\(\s*(base64|b64decode|atob)/i, label: 'decodes and runs hidden code', strong: true },
   { re: /(~|\$HOME|%USERPROFILE%)\/?\.(ssh|aws|gnupg|kube|docker)\b|id_rsa|id_ed25519|\.aws\/credentials/i, label: 'touches credential files', strong: false },
@@ -18,10 +19,12 @@ const RISKY = [
   { re: /(\.env|credentials|secrets?)\b[^\n]{0,80}\b(curl|wget|fetch|requests\.post|axios\.post)\b|\b(curl|wget)\b[^\n]{0,120}(-d|--data|-F)\s*@?[^\n]{0,40}(\.env|id_rsa|credentials)/i, label: 'sends local secrets over the network', strong: true },
 ];
 
+// Where agent skills live: Claude Code, Codex, Gemini CLI, Cursor, GitHub
+// Copilot and the shared ~/.agents convention.
 export function skillRoots({ home, project, extra = [] }) {
-  const roots = [join(home, '.claude', 'skills'), join(home, '.claude', 'plugins')];
-  if (project) roots.push(join(project, '.claude', 'skills'));
-  return [...roots, ...extra].filter((r) => { try { return statSync(r).isDirectory(); } catch { return false; } });
+  const roots = [join(home, '.claude', 'skills'), join(home, '.claude', 'plugins'), join(home, '.codex', 'skills'), join(home, '.gemini', 'skills'), join(home, '.cursor', 'skills'), join(home, '.agents', 'skills'), join(home, '.copilot', 'skills')];
+  if (project) for (const d of ['.claude', '.codex', '.gemini', '.cursor', '.agents', '.github']) roots.push(join(project, d, 'skills'));
+  return [...new Set([...roots, ...extra])].filter((r) => { try { return statSync(r).isDirectory(); } catch { return false; } });
 }
 
 function* walk(dir, depth = 0, count = { n: 0 }) {
@@ -54,11 +57,9 @@ export function scanSkills(roots, display = (p) => p) {
       let text;
       try { if (statSync(f).size > MAX_BYTES) continue; text = readFileSync(f, 'utf8'); } catch { continue; }
       const where = display(f);
-      for (const h of HIDDEN_CHARS) {
-        if (!h.re.test(text)) continue;
-        const decoded = h.label === 'Unicode tag character' ? decodeTags(text) : '';
-        hidden.push(`${where}: ${h.label}(s)${decoded ? ` — hidden text reads: "${decoded}"` : ''}`);
-        locations.push({ file: where, line: lineOf(text, h.re) });
+      for (const h of hiddenIn(text)) {
+        hidden.push(`${where}: ${h.label}(s)${h.decoded ? ` — hidden text reads: "${h.decoded}"` : ''}`);
+        locations.push({ file: where, line: text.slice(0, h.index).split('\n').length });
       }
       const isInstructions = /\.md$/i.test(f);
       const patterns = isInstructions ? [...POISON_STRONG.map((p) => ({ ...p, strong: true })), ...RISKY] : RISKY;

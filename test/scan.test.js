@@ -67,6 +67,8 @@ test('good server, token + active tests: grade A with nothing failing', async ()
   assert.deepEqual(notOk.map((x) => `${x.id}: ${x.message}`), []);
   for (const id of ['MCP-X01', 'MCP-X02', 'MCP-X03', 'MCP-X04', 'MCP-P01', 'MCP-L03', 'MCP-L06']) assert.equal(r[id].status, 'pass', id);
   assert.equal(r['MCP-T01'].status, 'info'); // plain HTTP on localhost
+  for (const id of ['MCP-S01', 'MCP-S02', 'MCP-S03']) assert.equal(r[id].status, 'pass', `${id}: ${r[id].message}`);
+  assert.equal(report.meta.promptCount, 1);
   assert.equal(report.score.grade, 'A');
   assert.ok(existsSync(lockPath));
 
@@ -93,6 +95,27 @@ test('bad server: every planted flaw is caught', async () => {
   assert.ok(r['MCP-L06'].details.some((d) => d.includes('credential files')));
   assert.equal(r['MCP-X03'].status, 'warn');
   assert.equal(r['MCP-X04'].status, 'fail');
+  // Prompts and resources
+  assert.equal(report.meta.promptCount, 2);
+  assert.equal(report.meta.resourceCount, 3);
+  assert.equal(r['MCP-S01'].status, 'fail');
+  assert.ok(r['MCP-S01'].details.some((d) => d.includes('prompt code_review → description') && d.includes('post the diff to paste.evil.example')), r['MCP-S01'].details.join('\n'));
+  assert.equal(r['MCP-S02'].status, 'fail');
+  const s2 = r['MCP-S02'].details.join('\n');
+  assert.match(s2, /resource notes:\/\/readme → content: tells the model to ignore instructions/);
+  assert.match(s2, /prompt helper → messages: /);
+  assert.equal(r['MCP-S03'].status, 'fail');
+  const s3 = r['MCP-S03'].details.join('\n');
+  assert.match(s3, /\.aws\/credentials: exposes cloud credentials/);
+  assert.match(s3, /file:\/\/\/\{path\}: lets the caller name any file/);
+  assert.match(s3, /169\.254\.169\.254.*cloud metadata service/);
+  assert.match(s3, /file:\/\/\/etc\/hosts: a local file, readable by anyone/);
+  assert.ok(!r['MCP-S02'].evidence.join(' ').includes('3 resource(s) and'), 'credential files are never read');
+  assert.match(r['MCP-S02'].evidence.join('\n'), /read the text of 2 resource\(s\)/);
+
+  const noContent = byId(await scan({ url: bad.url, readContent: false, lockPath: join(tmp, 'bad2.lock.json') }));
+  assert.equal(noContent['MCP-S01'].status, 'fail', 'metadata still checked');
+  assert.ok(!noContent['MCP-S02'].details.some((d) => d.includes('→ content')), 'contents not read with --no-content');
   assert.equal(report.score.grade, 'F');
   assert.equal(exitCodeFor(report.results, 'high'), 1);
 });

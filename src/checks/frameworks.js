@@ -108,6 +108,9 @@ export const MAPPING = {
   'MCP-L08': { owasp: ['MCP05'], nsa: [N.validate, N.sandbox], nist: ['SI-10'], confidence: 'low', limits: 'Flags parameter names for review; server-side validation is not tested.' },
   'MCP-L09': { owasp: ['MCP05'], nsa: [N.validate], nist: ['SI-10'], confidence: 'high', limits: 'Reads the declared schema; whether the server enforces it is not tested.' },
   'MCP-L10': { owasp: ['MCP03', 'MCP04'], nsa: [N.boundaries], nist: ['CM-3', 'SI-7'], confidence: 'high' },
+  'MCP-S01': { owasp: ['MCP03', 'MCP06'], nsa: [N.serial], nist: ['SI-10'], confidence: 'high' },
+  'MCP-S02': { owasp: ['MCP06', 'MCP03'], nsa: [N.serial, N.boundaries], nist: ['SI-10'], confidence: 'medium', limits: 'Matches known injection phrasing in listed prompts and up to 20 resources; reworded text and content behind templates are not covered.' },
+  'MCP-S03': { owasp: ['MCP10', 'MCP01'], nsa: [N.access, N.boundaries], nist: ['AC-3', 'AC-6'], confidence: 'medium', limits: 'Reads the advertised URIs; whether the server refuses paths outside them (traversal) is not tested.' },
   'MCP-O01': { owasp: [], nsa: [N.patch], nist: ['RA-5(11)'], confidence: 'high' },
   'MCP-X01': { owasp: ['MCP07'], nsa: [N.token], nist: ['AC-3', 'SC-23'], confidence: 'high', limits: 'Sends one made-up token; expired or revoked real tokens are not tested.' },
   'MCP-X02': { owasp: ['MCP07', 'MCP01'], nsa: [N.token, N.access], nist: ['AC-3', 'SC-23'], confidence: 'high' },
@@ -129,10 +132,11 @@ export const MAPPING = {
   'MCP-N01': { owasp: ['MCP09', 'MCP07'], nsa: [N.scanNet], nist: ['CM-8', 'SC-7'], confidence: 'medium', limits: 'Probes common ports on this computer\'s own addresses; a firewall may block other devices even when this check sees the port.' },
   'MCP-K01': { owasp: ['MCP03', 'MCP06'], nsa: [N.serial], nist: ['SI-10'], confidence: 'high' },
   'MCP-K02': { owasp: ['MCP03', 'MCP04', 'MCP06'], nsa: [N.serial, N.sandbox], nist: ['SI-3'], confidence: 'medium', limits: 'Pattern-based; obfuscated scripts can evade it.' },
+  'MCP-K03': { owasp: ['MCP03', 'MCP06'], nsa: [N.serial], nist: ['SI-10', 'SI-7'], confidence: 'high' },
+  'MCP-K04': { owasp: ['MCP06', 'MCP04'], nsa: [N.serial, N.boundaries], nist: ['SI-3', 'CM-3'], confidence: 'medium', limits: 'Pattern-based; a reworded instruction can evade it, and ordinary install commands are flagged for review only.' },
 };
 
 // OWASP categories no automated check here can assess, with the reason.
 export const OWASP_GAPS = {
   MCP08: 'Audit logging happens inside your server and infrastructure; a scan from outside cannot see it.',
-  MCP10: 'Context sharing between users or tasks depends on runtime behaviour, not on anything a scan can read.',
 };

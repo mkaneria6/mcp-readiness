@@ -1,6 +1,6 @@
 # MCP server readiness report
 
-**Grade: A (100/100)** · 29 passed · 0 warnings · 0 failed
+**Grade: A (100/100)** · 32 passed · 0 warnings · 0 failed
 
 **No open vulnerabilities found by these checks.** Open findings: 0 vulnerabilities · 0 conformance gaps · 0 hardening recommendations.
 
@@ -13,12 +13,8 @@
 | Tests | passive + active |
 | Profile | Enterprise data: Handles customer, user or company data. Authentication is required. |
 | Network | Contacted only `127.0.0.1:3001` |
-| Scanned | 2026-11-24T00:52:13.682Z with mcpready 0.4.0 |
-| Report ID | `MR-23A12E3F35DD` |
-
-## Policy decision: ✅ PASS
-
-Policy: Example MCP server approval policy
+| Scanned | 2026-12-03T02:34:11.797Z with mcpready 0.4.0 |
+| Report ID | `MR-E3C77AF21CC3` |
 
 ## All checks
 
@@ -50,7 +46,10 @@ Policy: Example MCP server approval policy
 | MCP-L07 Tool descriptions are a reviewable length | low | ✅ Pass | All descriptions under 1,000 characters. |
 | MCP-L08 Risky parameters identified for review | info | ✅ Pass | No high-risk parameter names. |
 | MCP-L09 Input schemas reject unexpected properties | info | ✅ Pass | All schemas set additionalProperties: false. |
-| MCP-L10 Tool definitions match the pinned lockfile | medium | ℹ️ Info | No lockfile at /tmp/tmp.ts28xd3cIq/g.lock. Run with --update-lock to pin today's tool definitions. |
+| MCP-L10 Tool definitions match the pinned lockfile | medium | ℹ️ Info | No lockfile at /private/tmp/claude-501/-Users-maulikkaneria-Desktop/506e4364-1b16-428e-b1a1-cba7fae6ef74/scratchpad/g.lock. Run with --update-lock to pin today's tool definitions. |
+| MCP-S01 No hidden characters in prompts or resources | high | ✅ Pass | No hidden characters in 1 prompt(s), 1 resource(s), 1 resource template(s). |
+| MCP-S02 No instruction-like text in prompts or resources (indirect prompt injection) | high | ✅ Pass | No instruction-like text in 1 prompt(s), 1 resource(s), 1 resource template(s) or their content. |
+| MCP-S03 Resources do not expose secrets, the whole filesystem or cloud metadata | high | ✅ Pass | 2 resource URI(s) checked; none point at secrets or internal metadata. |
 | MCP-O01 A security contact is published (security.txt) | medium | ✅ Pass | Contact: mailto:security@acme-crm.example |
 | MCP-X01 Invalid access tokens are rejected with 401 | high | ✅ Pass | A made-up token got HTTP 401. |
 | MCP-X02 Tokens issued for another resource are rejected | high | ✅ Pass | A valid token for a different resource got HTTP 401. |
