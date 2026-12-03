@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { generateSigningKey, loadPrivateKey, loadPublicKey, signDocument, verifySignature, describeSignature, subjectOf } from './sign.js';
 import { verifyReport } from './report/finalize.js';
-import { isAssessment, verifyAssessment } from './assess/review.js';
+import { isAssessment, verifyAssessment, errorsIn } from './assess/review.js';
 import { expandInputs, loadApproved, mergeReports, isFleet, verifyFleet } from './fleet/merge.js';
 import { renderFleetHtml, renderFleetTerminal } from './report/fleet-html.js';
 
@@ -51,6 +51,7 @@ export function signCommand(positionals, o, out, err) {
     const doc = readJson(file);
     const fp = fingerprintOf(doc);
     if (!fp.ok) { err(`mcpready: not signing ${file}: ${fp.reason}. Only an unaltered report can be signed.\n`); return 1; }
+    if (isAssessment(doc) && errorsIn(doc).length) { err(`mcpready: not signing ${file}: it is a draft assessment (${errorsIn(doc).length} problem${errorsIn(doc).length === 1 ? '' : 's'} in the review). Fix the review, run mcpready assess again, then sign the final report.\n`); return 1; }
     if (doc.signature) err(`mcpready: replacing the existing signature (${describeSignature(doc.signature)}).\n`);
     delete doc.signature;
     maybeSign(doc, o);

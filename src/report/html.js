@@ -256,7 +256,7 @@ main{padding:32px 36px 60px;min-width:0}h1{font-size:25px;margin:0 0 2px;letter-
 .type{font-size:11px;font-weight:600;padding:2px 8px;border-radius:5px;white-space:nowrap;border:1px solid var(--line)}.t-vulnerability{color:var(--fail)}.t-conformance{color:var(--warn)}.t-hardening{color:var(--muted)}
 .pills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}.pills label{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);cursor:pointer;background:var(--card);user-select:none}.pills label span{color:var(--muted);margin-left:4px}
 .pills input:checked+label{background:var(--ink);color:var(--bg);border-color:var(--ink)}.pills input:checked+label span{color:inherit;opacity:.75}.pills input:focus-visible+label{outline:3px solid var(--info);outline-offset:2px}
-#findings:has(#f-vuln:checked) :is(.finding,.tgroup,.tdesc):not([data-type=vulnerability]),#findings:has(#f-conf:checked) :is(.finding,.tgroup,.tdesc):not([data-type=conformance]),#findings:has(#f-hard:checked) :is(.finding,.tgroup,.tdesc):not([data-type=hardening]),#findings:has(#f-high:checked) .finding:not([data-sev=high]){display:none}
+#findings:has(#f-vuln:checked) :is(.finding,.tgroup,.tdesc):not([data-type=vulnerability]),#findings:has(#f-conf:checked) :is(.finding,.tgroup,.tdesc):not([data-type=conformance]),#findings:has(#f-hard:checked) :is(.finding,.tgroup,.tdesc):not([data-type=hardening]),#findings:has(#f-high:checked) .finding:not([data-sev=high]),#findings:has(#f-high:checked) :is(.tgroup,.tdesc):not([data-has-high]){display:none}
 .tgroup{margin:24px 0 2px;font-size:16px;display:flex;gap:8px;align-items:center}
 .finding{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;padding:14px 18px;margin:12px 0;background:var(--card);box-shadow:var(--shadow)}.finding[data-sev=high]{border-left-color:var(--fail)}.finding[data-sev=medium]{border-left-color:var(--warn)}.finding[data-sev=low]{border-left-color:var(--info)}.finding.st-accepted{border-left-color:var(--acc)}
 .fhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.fhead h3{flex:1 1 260px}.fhead .id{color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:12px}.msg{margin:8px 0 4px;font-weight:500}
@@ -313,7 +313,8 @@ export function renderHtml(report, { preparedFor, assessor } = {}) {
       if (!list.length) return '';
       const openN = list.filter((r) => r.status !== 'accepted').length;
       const acc = list.length - openN;
-      return `<h3 class="tgroup" data-type="${t}">${typeChip(t)} ${openN} open ${esc(openN === 1 ? TYPES[t].label.toLowerCase().replace(/^hardening$/, 'hardening recommendation') : TYPES[t].plural)}${acc ? `, ${acc} accepted` : ''}</h3><p class="sub tdesc" data-type="${t}">${esc(TYPES[t].description)}</p>${list.map(finding).join('\n')}`;
+      const hasHigh = list.some((r) => r.severity === 'high') ? ' data-has-high' : '';
+      return `<h3 class="tgroup" data-type="${t}"${hasHigh}>${typeChip(t)} ${openN} open ${esc(openN === 1 ? TYPES[t].label.toLowerCase().replace(/^hardening$/, 'hardening recommendation') : TYPES[t].plural)}${acc ? `, ${acc} accepted` : ''}</h3><p class="sub tdesc" data-type="${t}"${hasHigh}>${esc(TYPES[t].description)}</p>${list.map(finding).join('\n')}`;
     }).join('\n')
     : '<p>No failures or warnings.</p>';
   const open = (t) => (score.open ? score.open[t].fail + score.open[t].warn : 0);

@@ -145,6 +145,14 @@ test('CLI: assessments can be signed, drafts cannot', () => {
   r = run(['assess', scanFile, '--review', draftReview, '--draft', '--sign-key', key.privateFile]);
   assert.equal(r.status, 1);
   assert.match(r.stderr, /draft cannot be signed/);
+
+  const draftJson = join(dir, 'draft-assessment.json');
+  r = run(['assess', scanFile, '--review', draftReview, '--draft', '--format', 'json', '--output', draftJson]);
+  assert.equal(r.status, 0, r.stderr);
+  r = run(['sign', draftJson, '--sign-key', key.privateFile]);
+  assert.equal(r.status, 1, 'mcpready sign refuses a draft too');
+  assert.match(r.stderr, /draft assessment/);
+  assert.equal(JSON.parse(readFileSync(draftJson, 'utf8')).signature, undefined);
 });
 
 test('fleet: inventory, shadow servers, vulnerable packages, reused secrets, tampered and duplicate reports', async () => {

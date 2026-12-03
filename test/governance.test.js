@@ -160,6 +160,9 @@ test('HTML report: decision, evidence, OWASP gaps, and escaped server content', 
   assert.match(html, /&lt;IMPORTANT&gt;/);
   assert.ok(html.includes(r.meta.reportId));
   assert.ok(!/<script/i.test(html), 'no scripts in the report');
+  assert.match(html, /<h3 class="tgroup" data-type="vulnerability" data-has-high>/);
+  assert.match(html, /<h3 class="tgroup" data-type="(conformance|hardening)">/, 'a group with no high-severity findings is not marked');
+  assert.ok(html.includes('#findings:has(#f-high:checked) :is(.tgroup,.tdesc):not([data-has-high]){display:none}'), '"High severity only" hides empty group headings');
   for (const section of ['Authentication and authorization tests', 'BASH · REPRODUCE', '<mark>$MCP_TOKEN</mark>', '<h2>Not tested</h2>', 'open vulnerabilities', 'Conformance gap', 'Requests were sent only to', 'id="f-vuln"', 'class="cats"']) {
     assert.ok(html.includes(section), `missing: ${section}`);
   }

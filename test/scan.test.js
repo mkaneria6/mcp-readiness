@@ -18,6 +18,7 @@ import { compareWithLock, buildLock, writeLock, stableStringify } from '../src/l
 import { canonicalUri, parseWwwAuthenticate } from '../src/http.js';
 import { score, exitCodeFor } from '../src/score.js';
 import { CHECKS } from '../src/checks/registry.js';
+import { gatherSurface, neverRead } from '../src/checks/surface.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const byId = (report) => Object.fromEntries(report.results.map((r) => [r.id, r]));
@@ -234,6 +235,26 @@ test('reports render in every format', async () => {
   assert.ok(sarif.runs[0].results.every((x) => x.locations.length === 1));
   const term = renderTerminal(report, { color: false });
   assert.match(term, /Readiness grade F/);
+});
+
+test('resources pointing at secrets or cloud metadata are listed but never read', async () => {
+  for (const uri of ['http://169.254.169.254/latest/meta-data/iam/security-credentials/', 'http://metadata.google.internal/computeMetadata/v1/', 'http://[fd00:ec2::254]/latest/', 'http://169.254.10.1/x', 'file:///home/a/.ssh/id_rsa', 'file:///app/.env']) {
+    assert.ok(neverRead(uri), uri);
+  }
+  for (const uri of ['notes://all', 'https://docs.example.com/a', 'file:///app/README.md', 'http://127.0.0.1:3000/x']) assert.ok(!neverRead(uri), uri);
+
+  const reads = [];
+  const uris = ['http://169.254.169.254/latest/meta-data/iam/security-credentials/', 'file:///root/.aws/credentials', 'notes://all'];
+  const client = {
+    listPrompts: async () => ({ prompts: [] }),
+    listResources: async () => ({ resources: uris.map((uri) => ({ uri, name: uri })) }),
+    listResourceTemplates: async () => ({ resourceTemplates: [] }),
+    readResource: async (uri) => { reads.push(uri); return { contents: [{ uri, text: 'hello' }] }; },
+    getPrompt: async () => ({ messages: [] }),
+  };
+  const surface = await gatherSurface(client);
+  assert.deepEqual(reads, ['notes://all']);
+  assert.equal(surface.resources.length, 3, 'still listed, so the S03 check can flag them');
 });
 
 test('helpers', () => {

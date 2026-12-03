@@ -36,6 +36,21 @@ function filePath(uri) {
   try { return decodeURIComponent(new URL(uri).pathname); } catch { return uri.replace(/^file:\/\//i, ''); }
 }
 
+function urlHost(uri) {
+  if (!/^[a-z][\w+.-]*:\/\//i.test(uri) || /^file:/i.test(uri)) return null;
+  try { return new URL(uri).hostname; } catch { return null; }
+}
+
+// Resources we list but never ask the server to read: secret files, and URLs
+// that would make the server fetch cloud credentials or link-local services.
+export function neverRead(uri) {
+  const path = filePath(uri);
+  if (path && SENSITIVE_PATH.some((s) => s.re.test(path))) return true;
+  const host = urlHost(uri);
+  const kind = host ? hostKind(host) : null;
+  return kind === 'cloud metadata service' || kind === 'link-local address';
+}
+
 // Collect everything the checks need. Never throws.
 export async function gatherSurface(client, { readContent = true } = {}) {
   const [p, r, t] = [await client.listPrompts(), await client.listResources(), await client.listResourceTemplates()];
@@ -49,8 +64,7 @@ export async function gatherSurface(client, { readContent = true } = {}) {
   for (const res of surface.resources) {
     if (surface.contents.length >= MAX_READS) { surface.skippedReads++; continue; }
     if (typeof res?.uri !== 'string') continue;
-    const path = filePath(res.uri);
-    if (path && SENSITIVE_PATH.some((s) => s.re.test(path))) continue; // never pull secrets into a report
+    if (neverRead(res.uri)) continue; // never pull secrets into a report or make the server fetch them
     const got = await client.readResource(res.uri);
     if (got.error) continue;
     const text = got.contents.map((c) => (typeof c?.text === 'string' ? c.text : '')).join('\n').slice(0, MAX_TEXT);
