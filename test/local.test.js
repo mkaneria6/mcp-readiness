@@ -182,7 +182,7 @@ test('known-bad and unpinned packages', () => {
 test('loose permissions and auto-approve', () => {
   const r = byId();
   assert.equal(r['MCP-C07'].status, 'warn');
-  assert.ok(r['MCP-C07'].details.some((d) => d.includes('.cursor/mcp.json') && d.includes('chmod 600')));
+  assert.ok(r['MCP-C07'].details.some((d) => /\.cursor[\\/]mcp\.json/.test(d) && d.includes('chmod 600')));
   assert.equal(r['MCP-C08'].status, 'warn');
   const d = r['MCP-C08'].details.join('\n');
   assert.match(d, /trust: true/);

@@ -58,8 +58,10 @@ test('the example review produces a clean, prioritised assessment', () => {
   const doc = assess(scan, example);
   assert.deepEqual(errorsIn(doc), []);
   assert.equal(doc.overall, 'critical');
-  assert.deepEqual(doc.counts, { critical: 3, high: 2, medium: 2, low: 1 });
-  assert.deepEqual(doc.findings.map((f) => f.ref), ['R-01', 'R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-07', 'R-08']);
+  // Windows has no Unix file modes, so the permission check (MCP-C07, medium) is skipped there.
+  const win = process.platform === 'win32';
+  assert.deepEqual(doc.counts, { critical: 3, high: 2, medium: win ? 1 : 2, low: 1 });
+  assert.equal(doc.findings.length, win ? 7 : 8);
   assert.equal(doc.findings[0].id, 'MCP-C01');
   const c01 = doc.findings.find((f) => f.id === 'MCP-C01');
   assert.equal(c01.itemsRuledOut, 1);
@@ -107,12 +109,12 @@ test('template letterhead and empty reasons are refused (the problems in a real 
 test('changing a priority needs a reason; accepted risks need owner and expiry', () => {
   const review = clone(example);
   review.findings['MCP-C06'] = { verdict: 'confirmed', priority: 'high' };
-  review.findings['MCP-C07'] = { verdict: 'accepted', reason: 'Only one person uses this laptop and the disk is encrypted at rest.' };
+  review.findings['MCP-C08'] = { verdict: 'accepted', reason: 'Auto-approve is limited to read-only tools on this laptop.' };
   review.findings['MCP-C03'].expires = '2020-01-01';
   const m = messages(assess(scan, review));
   assert.match(m, /MCP-C06: the priority was changed from low to high/);
-  assert.match(m, /MCP-C07: an accepted risk needs an owner/);
-  assert.match(m, /MCP-C07: an accepted risk needs an expiry date/);
+  assert.match(m, /MCP-C08: an accepted risk needs an owner/);
+  assert.match(m, /MCP-C08: an accepted risk needs an expiry date/);
   assert.match(m, /MCP-C03: the risk acceptance expired/);
 });
 
@@ -158,10 +160,10 @@ test('a retest shows what was fixed, what is still open and what is new', () => 
   const first = assess(scan, example);
   const previous = clone(first);
   previous.findings.push({ id: 'MCP-N01', ref: 'R-09', problem: 'An AI tool server is reachable from the network without login' });
-  previous.findings = previous.findings.filter((f) => f.id !== 'MCP-C07');
+  previous.findings = previous.findings.filter((f) => f.id !== 'MCP-C08');
   const doc = assess(scan, example, { previous });
   assert.deepEqual(doc.comparison.fixed.map((f) => f.id), ['MCP-N01']);
-  assert.equal(doc.findings.find((f) => f.id === 'MCP-C07').retest, 'new');
+  assert.equal(doc.findings.find((f) => f.id === 'MCP-C08').retest, 'new');
   assert.equal(doc.findings.find((f) => f.id === 'MCP-C01').retest, 'still-open');
 });
 
