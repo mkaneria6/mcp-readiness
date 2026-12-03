@@ -1,12 +1,17 @@
 # mcpready
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](package.json)
+
 **Will your MCP server pass an enterprise security review? Is your own AI setup leaking secrets? Find out in 30 seconds.**
 
-`mcpready` does two jobs:
+`mcpready` does four jobs:
 
-- **`mcpready scan`** checks an MCP server you build.
+- **`mcpready scan`** checks an MCP server you build (tools, prompts, resources, OAuth, protocol and source repo).
 - **`mcpready local`** checks every MCP server, secret, skill and AI rule file that the AI tools on your computer use.
-- **`mcpready merge`** combines one `local` report per laptop into a company-wide view: which MCP servers are in use where, which are not approved (shadow MCP), vulnerable packages and secrets copied between machines.
+- **`mcpready assess`** turns a scan plus an analyst's verdicts into a branded, plain-language client security report.
+- **`mcpready merge`** combines one `local` report per laptop into a company-wide fleet view: shadow MCP, vulnerable packages and secrets copied between machines.
 
 `mcpready scan` checks a Model Context Protocol server against the [MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28), the [NSA's MCP security guidance](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) (May 2026) and connector-directory review criteria. Every finding cites the rule it tests, so you can fix it, or show a buyer that you already did.
 
@@ -103,7 +108,7 @@ npx mcp-readiness scan https://mcp.example.com/mcp --format html --output readin
 ### Try it on the demo servers
 
 ```bash
-git clone <this repo> && cd mcp-readiness
+git clone https://github.com/mkaneria6/mcp-readiness.git && cd mcp-readiness
 npm run demo:bad &  sleep 1        # insecure server on http://127.0.0.1:3002/mcp
 npm run demo:good &  sleep 1       # well-built server on http://127.0.0.1:3001/mcp
 node bin/mcpready.js scan http://127.0.0.1:3002/mcp --active
@@ -116,11 +121,19 @@ Or generate sample HTML reports in one step (writes to `mcpready-demo/`):
 npm run demo:report
 ```
 
+Sample outputs checked into this repo:
+- Server Markdown reports: [`examples/report-insecure-server.md`](examples/report-insecure-server.md) · [`examples/report-good-server.md`](examples/report-good-server.md)
+- Client assessment HTML report: [`examples/assessment-report.html`](examples/assessment-report.html)
+- Company-wide fleet audit HTML report: [`examples/fleet-report.html`](examples/fleet-report.html)
+
 ## Checks
 
 Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with `mcpready scan`. With `--connect`, `mcpready local` also runs the tool (`MCP-L`) and prompt/resource (`MCP-S`) checks on every configured server.
 
-**Prompts and resources (`MCP-S`).** Tools are not the only thing a server hands the model. `mcpready scan` also reads `prompts/list`, `resources/list` and `resources/templates/list`, then the text of up to 20 listed resources and of prompts that need no arguments. It flags invisible characters and injected instructions anywhere in them, resources that serve credential files (`~/.ssh`, `.aws/credentials`, `.env`…), templates such as `file:///{path}` that let a caller read any file, and URIs pointing at cloud metadata addresses. On a server that needs no login, any local file or internal URL it serves is flagged for review. Credential files are never read, and `--no-content` skips reading resource and prompt text entirely.
+**Prompts and resources (`MCP-S`).** Tools are not the only thing a server hands the model. `mcpready scan` also reads `prompts/list`, `resources/list` and `resources/templates/list`, then the text of up to 20 listed resources and of prompts that need no arguments. It flags invisible characters and injected instructions anywhere in them, resources that serve credential files (`~/.ssh`, `.aws/credentials`, `.env`…), templates such as `file:///{path}` that let a caller read any file, and URIs pointing at cloud metadata addresses. On a server that needs no login, any local file or internal URL it serves is flagged for review. Credential files and cloud-metadata URIs are never read, and `--no-content` skips reading resource and prompt text entirely.
+
+<details>
+<summary><b>View all 53 checks (with specification references)</b></summary>
 
 | ID | Severity | What it checks |
 | --- | --- | --- |
@@ -178,11 +191,13 @@ Checks `MCP-C`, `MCP-N` and `MCP-K` run with `mcpready local`; the rest run with
 | MCP-R04 | low | [A security policy (SECURITY.md) exists](https://support.claude.com/en/articles/12922490) |
 | MCP-R05 | medium | [No .env file committed](https://www.nsa.gov/Portals/75/documents/Cybersecurity/CSI_MCP_SECURITY.pdf) |
 
+</details>
+
 Run `mcpready checks` to print this list with references.
 
 ## Passive and active tests
 
-By default `mcpready` sends only what a normal MCP client sends: discovery requests, `tools/list`, and one call to an unknown method. That is safe to run against any public server.
+By default `mcpready` sends only what a normal MCP client sends: discovery requests, `tools/list`, `prompts/list`, `resources/list`, `resources/templates/list`, up to 20 non-sensitive resource/prompt reads (skip with `--no-content`), and one call to an unknown method. That is safe to run against any public server.
 
 `--active` adds the X-series checks: a made-up access token, a token issued for another resource (`--foreign-token`), a request from an untrusted `Origin`, and malformed JSON. **Only use `--active` on servers you own or have written permission to test.**
 
@@ -438,13 +453,12 @@ Findings appear in the **Security → Code scanning** tab and in the job summary
 | `--prepared-for <name>` / `--assessor <name>` | Names shown on HTML reports |
 | `--timeout <ms>` | Per-request timeout (default 10000) |
 | `--verbose` | Show passing details and skipped checks |
-
 | `--no-content` | Don't read resource contents or prompt text (lists are still checked) |
 | `--sign-key <key>` / `--signer <name>` | Sign the JSON report (`scan`, `local`, `assess`, `merge`) |
 | `--no-rules` / `--rules <dir>` | `local`: skip AI rule files, or scan another folder of them |
 | `--machine <name>` | `local`: machine name in the report (default: hostname) |
 
-Other commands: `mcpready profiles`, `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready verify <file.json> [--public-key key.pub]`, `mcpready keygen [name]`, `mcpready sign <file.json> --sign-key <key>`, `mcpready merge <reports…>`.
+Other commands: `mcpready profiles`, `mcpready frameworks`, `mcpready init-policy [file]`, `mcpready init-review <scan.json> [review.json]`, `mcpready assess <scan.json> --review <review.json>`, `mcpready verify <file.json> [--public-key key.pub]`, `mcpready keygen [name]`, `mcpready sign <file.json> --sign-key <key>`, `mcpready merge <reports…>`.
 
 Exit codes: `0` nothing failed at or above `--fail-on` (or the policy decision is PASS), `1` it did (or FAIL), `2` the scan could not run or a policy or baseline file is invalid.
 
@@ -470,9 +484,14 @@ A grade describes the tests run at the time shown. It is not a guarantee that no
 ## Development
 
 ```bash
-npm test             # 58 tests: demo servers, fake home folders and laptops, parsers, policies, signing, reports and the CLI
+npm test             # 60+ tests: demo servers, fake home folders and laptops, parsers, policies, signing, reports and the CLI
 npm run demo:report  # sample HTML evidence reports in mcpready-demo/
+npm run demo:fleet   # sample company-wide fleet audit from eight fake laptops
 ```
+
+## Commercial reviews & enterprise support
+
+The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, open a discussion or reach out via [GitHub](https://github.com/mkaneria6/mcp-readiness/issues).
 
 ## License
 

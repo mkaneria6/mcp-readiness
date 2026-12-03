@@ -169,6 +169,9 @@ test('HTML report: decision, evidence, OWASP gaps, and escaped server content', 
   const md = renderMarkdown(r);
   assert.match(md, /## Policy decision: ❌ FAIL/);
   assert.match(md, /\*\*Related requirements:\*\* OWASP MCP03 Tool Poisoning/);
+  assert.match(md, /<details><summary>Reproduce<\/summary>/);
+  assert.match(md, /<details><summary>Show all \d+ checks<\/summary>/);
+  assert.match(html, /class="topfix"/, 'Fix first callout appears on reports with findings');
   const sarif = JSON.parse(renderSarif(r));
   const accepted = sarif.runs[0].results.find((x) => x.ruleId === 'MCP-X04');
   assert.equal(accepted.suppressions[0].status, 'accepted');

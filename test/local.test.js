@@ -14,6 +14,7 @@ import { launchedPackage, advisoriesFor } from '../src/local/packages.js';
 import { findSecretsInValue, mask } from '../src/local/secrets.js';
 import { renderSlack } from '../src/report/slack.js';
 import { renderTerminal } from '../src/report/terminal.js';
+import { renderMarkdown } from '../src/report/markdown.js';
 import { startBadServer } from '../fixtures/bad-server.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -208,12 +209,16 @@ test('skills: hidden text decoded, risky commands caught, clean skill passes', (
   assert.equal(report.meta.skills.length, 2);
 });
 
-test('slack and terminal output', () => {
+test('slack, markdown and terminal output', () => {
   const slack = renderSlack(report);
   assert.match(slack, /^\*MCP security check: AI tools on this computer\* · Grade \*[CDF]\*/);
   assert.match(slack, /:red_circle: \*No plaintext secrets in MCP configs\*/);
   assert.ok(!slack.includes(GH));
+  assert.ok(!slack.includes('server(s)'), 'slack uses clean plurals');
   assert.match(slack, /nothing left this computer/);
+  const md = renderMarkdown(report);
+  assert.ok(!md.includes('| Tools | undefined |'), 'local markdown must not show Tools: undefined');
+  assert.match(md, /## Inventory/);
   const term = renderTerminal(report, { color: false });
   assert.match(term, /Inventory/);
   assert.match(term, /Codex {2}~\/\.codex\/config\.toml/);

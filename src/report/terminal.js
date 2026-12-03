@@ -1,6 +1,8 @@
 import { CATEGORY_ORDER } from '../checks/registry.js';
 import { openSummary, byPriority } from '../score.js';
+import { describeSignature } from '../sign.js';
 
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const useColor = () => process.stdout.isTTY && !process.env.NO_COLOR && process.env.TERM !== 'dumb';
 
 export function renderTerminal(report, { verbose = false, color = useColor() } = {}) {
@@ -21,11 +23,14 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   if (meta.repo) out.push(`  Repo      ${meta.repo}`);
   if (meta.mode) {
     const name = meta.serverInfo?.name ? `${meta.serverInfo.name}${meta.serverInfo.version ? ` ${meta.serverInfo.version}` : ''}` : 'unnamed server';
-    out.push(`  Server    ${name}  ·  protocol ${meta.protocolVersion} (${meta.mode === 'modern' ? 'stateless' : 'legacy handshake'})  ·  ${meta.toolCount ?? 0} tool(s)`);
+    const surface = meta.promptCount !== undefined
+      ? `${plural(meta.toolCount ?? 0, 'tool')}, ${plural(meta.promptCount, 'prompt')}, ${plural(meta.resourceCount, 'resource')}, ${plural(meta.resourceTemplateCount, 'template')}`
+      : plural(meta.toolCount ?? 0, 'tool');
+    out.push(`  Server    ${name}  ·  protocol ${meta.protocolVersion} (${meta.mode === 'modern' ? 'stateless' : 'legacy handshake'})  ·  ${surface}`);
   }
   if (meta.kind === 'local') {
-    out.push(`  Scope     ${meta.serverCount} MCP server(s) in ${meta.fileCount} config file(s) across ${meta.clientCount} AI tool(s)${meta.project ? `  ·  project ${meta.project}` : ''}`);
-    out.push(`  Privacy   ${meta.connected ? c('33', '--connect: servers were started/contacted to read their tools') : 'nothing left this computer'}`);
+    out.push(`  Scope     ${plural(meta.serverCount, 'MCP server')} in ${plural(meta.fileCount, 'config file')} across ${plural(meta.clientCount, 'AI tool')}${meta.project ? `  ·  project ${meta.project}` : ''}`);
+    out.push(`  Privacy   ${meta.connected ? c('33', '--connect: servers were started/contacted to read their tools, prompts and resources') : 'nothing left this computer'}`);
     if (meta.inventory?.length) {
       out.push('');
       out.push(bold('  Inventory'));
@@ -40,6 +45,10 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
         if (!f.servers.length && !f.error) out.push(dim('      no servers'));
       }
       if (meta.skills?.length) out.push(`  Skills  ${dim(meta.skills.slice(0, 8).map((s) => s.name).join(', ') + (meta.skills.length > 8 ? `, …(${meta.skills.length})` : ''))}`);
+      if (meta.ruleFiles?.length) {
+        const tools = [...new Set(meta.ruleFiles.map((f) => f.tool))];
+        out.push(`  Rules   ${dim(`${plural(meta.ruleFiles.length, 'AI rule file')} (${tools.slice(0, 6).join(', ')}${tools.length > 6 ? ', …' : ''})`)}`);
+      }
     } else {
       out.push(dim('  No MCP config files found for the supported AI tools.'));
     }
@@ -116,6 +125,7 @@ export function renderTerminal(report, { verbose = false, color = useColor() } =
   }
   out.push('');
   if (meta.reportId) out.push(dim(`  Report ${meta.reportId}  ·  ${meta.finishedAt}`));
+  if (report.signature) out.push(c('32', `  ${describeSignature(report.signature)}`));
   out.push(dim('  Results describe the tests run at the time shown; they are not a guarantee that no vulnerabilities exist.'));
   out.push('');
   return out.join('\n');

@@ -281,6 +281,7 @@ export function assess(scan, review, { previous = null } = {}) {
       connected: Boolean(scan.meta.connected),
       inventory: scan.meta.inventory || null,
       skills: Array.isArray(scan.meta.skills) ? scan.meta.skills.length : (scan.meta.skills?.count ?? null),
+      ruleFiles: Array.isArray(scan.meta.ruleFiles) ? scan.meta.ruleFiles.length : null,
       serverInfo: scan.meta.serverInfo || null,
       profile: scan.meta.profile || null,
     },

@@ -14,6 +14,22 @@
 import { PRIORITIES, PRIORITY_INFO } from '../assess/review.js';
 import { OWASP_MCP, NSA_CSI, NIST } from '../checks/frameworks.js';
 import { describeSignature } from '../sign.js';
+import { itemHtml, hiddenPayloads, reproHtml } from './html.js';
+
+const luminance = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, v, i) => sum + [0.2126, 0.7152, 0.0722][i] * v, 0);
+};
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+// Button text on the brand colour: whichever of white or dark ink reads better.
+export function contrastInk(hex) {
+  const l = luminance(hex);
+  return contrast(l, 1) >= contrast(l, luminance('#15202b')) ? '#ffffff' : '#15202b';
+}
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -24,7 +40,7 @@ const tidy = (s) => String(s ?? '').replace(/\b(\d+)((?: [a-z-]+){1,6})\((e?s)\)
 const ICON = { critical: '◆', high: '▲', medium: '●', low: '○', none: '✓' };
 const STATUS = [['open', 'Open'], ['progress', 'In progress'], ['fixed', 'Fixed, awaiting retest'], ['wontfix', 'Will not fix']];
 
-const DARK = '--ink:#e6ebf0;--muted:#a3b0bd;--line:#33404d;--bg:#11171d;--panel:#18212a;--accent:#8db7f0;--link:#8db7f0;'
+const DARK = '--ink:#e6ebf0;--muted:#a3b0bd;--line:#33404d;--bg:#11171d;--panel:#18212a;--accent:#8db7f0;--link:#8db7f0;--btn-ink:#11171d;--acc:#b9a4ff;--acc-bg:#241a40;--term:#0a0f14;--term-ink:#d7e1ea;'
   + '--crit:#ff8fb1;--crit-bg:#3a1422;--high:#ff9b8f;--high-bg:#3a1714;--med:#f5c26b;--med-bg:#33260f;--low:#9cc2ff;--low-bg:#14243d;--ok:#7ddc95;--ok-bg:#12301c';
 
 function prio(p, { big = false } = {}) {
@@ -90,18 +106,21 @@ function summaryText(a) {
 }
 
 function findingCard(f) {
+  const payloads = hiddenPayloads(f);
+  const callout = payloads.length
+    ? `<div class="hidden-callout" role="note"><div class="hc-head">Hidden instruction found: invisible to people, read by the AI</div>${payloads.slice(0, 3).map((p) => `<div class="hc-text">${esc(p)}</div>`).join('')}</div>` : '';
   const changed = f.priorityReason
     ? `<p class="note"><b>Analyst rating.</b> The scanner suggested ${esc(PRIORITY_INFO[f.suggestedPriority].label)}; we rated it ${esc(PRIORITY_INFO[f.priority].label)} because ${esc(lower1(f.priorityReason.replace(/\.$/, '')))}.</p>` : '';
   const unreviewed = f.reviewed ? '' : '<p class="note warn"><b>Not yet reviewed by an analyst.</b> Shown as confirmed until someone decides.</p>';
   const items = f.details.length
-    ? `<div class="items"><div class="lbl">Affected</div>${list(f.details.slice(0, 12), 'mono')}${f.details.length > 12 ? `<p class="sub">…and ${f.details.length - 12} more in the technical evidence.</p>` : ''}</div>` : '';
+    ? `<div class="items"><div class="lbl">Affected (${f.details.length})</div><ul class="f-items">${f.details.slice(0, 12).map(itemHtml).join('')}</ul>${f.details.length > 12 ? `<p class="sub">…and ${f.details.length - 12} more in the technical evidence.</p>` : ''}</div>` : '';
   const tech = [
     ['Check', `${esc(f.id)} · ${esc(f.title)}`],
     ['Scanner result', `${esc(f.scanStatus)} · ${esc(f.scannerSeverity)} severity · ${esc(f.typeLabel)}`],
     ['Scanner message', esc(tidy(f.message))],
-    f.details.length > 12 ? ['All affected items', list(f.details, 'mono')] : null,
+    f.details.length > 12 ? ['All affected items', `<ul class="f-items">${f.details.map(itemHtml).join('')}</ul>`] : null,
     f.evidence.length ? ['Observed evidence', list(f.evidence, 'mono')] : null,
-    f.reproduce.length ? ['Reproduce', `<pre>${esc(f.reproduce.join('\n'))}</pre>`] : null,
+    f.reproduce.length ? ['Reproduce', reproHtml(f.reproduce)] : null,
     ['Confidence', `${esc(f.confidence)}${f.limits ? ` · ${esc(f.limits)}` : ''}`],
     frameworks(f) ? ['Standards', esc(frameworks(f))] : null,
     f.refUrl ? ['Reference', `<a href="${esc(f.refUrl)}">${esc(f.refUrl)}</a>`] : null,
@@ -114,6 +133,7 @@ function findingCard(f) {
     ${f.retest ? `<span class="retest r-${esc(f.retest)}">${f.retest === 'new' ? 'New since last assessment' : 'Still open from last assessment'}</span>` : ''}
   </header>
   ${unreviewed}
+  ${callout}
   <div class="cols">
     <div><div class="lbl">What we found</div><p>${esc(tidy(f.message))}${f.itemsRuledOut ? ` ${esc(`${f.itemsRuledOut} of these ${f.itemsRuledOut === 1 ? 'was' : 'were'} ruled out on review (section 3); ${f.details.length} remain${f.details.length === 1 ? 's' : ''}.`)}` : ''}</p>${items}</div>
     <div><div class="lbl">Why it matters</div><p>${esc(f.impact)}</p><div class="lbl">How to fix</div><p>${esc(f.fix)}</p></div>
@@ -199,6 +219,7 @@ ${a.comparison.fixed.length ? `<div class="lbl">Fixed and confirmed by retest</d
     local && tools.length ? ['AI tools found', esc(tools.join(', '))] : null,
     local && servers.length ? ['MCP servers', esc(servers.join(', '))] : null,
     local && m.scan.skills ? ['Agent skills', `${esc(m.scan.skills)} reviewed`] : null,
+    local && m.scan.ruleFiles ? ['AI rule files', `${esc(m.scan.ruleFiles)} reviewed`] : null,
     !local && m.scan.serverInfo?.name ? ['Server', esc(`${m.scan.serverInfo.name} ${m.scan.serverInfo.version || ''}`)] : null,
     !local && m.scan.profile ? ['Deployment profile', `${esc(m.scan.profile.title)}: ${esc(m.scan.profile.description)}`] : null,
     ['Test type', local
@@ -208,7 +229,11 @@ ${a.comparison.fixed.length ? `<div class="lbl">Fixed and confirmed by retest</d
     ['Assessor', esc([m.assessor.analyst, m.assessor.firm].filter(Boolean).join(', '))],
   ].filter(Boolean);
 
-  const owasp = `<div class="tw"><table class="grid"><thead><tr><th scope="col">OWASP MCP Top 10 ${esc(OWASP_MCP.version)}</th><th scope="col">Checks run</th><th scope="col">Confirmed risks</th></tr></thead><tbody>${a.owasp.map((o) => `<tr><td><b>${esc(o.code)}</b> ${esc(o.name)}</td><td>${o.checked || '—'}</td><td>${o.confirmed.length ? o.confirmed.map((r) => `<a href="#${esc(r)}">${esc(r)}</a>`).join(', ') : (o.gap ? `<span class="gap">Not assessed.</span> <span class="sub">${esc(o.gap)}</span>` : 'None found')}</td></tr>`).join('')}</tbody></table></div>`;
+  const owasp = `<div class="owgrid">${a.owasp.map((o) => {
+    const st = o.confirmed.length ? 'fail' : o.checked ? 'pass' : 'manual';
+    const lbl = o.confirmed.length ? `${plural(o.confirmed.length, 'confirmed risk')}` : o.checked ? `No confirmed risks (${plural(o.checked, 'check')})` : 'Not assessed';
+    return `<div class="ow o-${st}"><div class="oc">${esc(o.code)}</div><div class="on">${esc(o.name)}</div><div class="ol">${esc(lbl)}</div>${o.confirmed.length ? `<div class="oids">${o.confirmed.map((r) => `<a href="#${esc(r)}">${esc(r)}</a>`).join(' ')}</div>` : (o.gap ? `<div class="sub">${esc(o.gap)}</div>` : '')}</div>`;
+  }).join('')}</div><div class="legend"><span><i class="o-fail"></i>Confirmed risk</span><span><i class="o-pass"></i>Checked, no risk confirmed</span><span><i class="o-manual"></i>Not assessed automatically</span></div>`;
 
   const notTested = [
     ...a.notTested.map((n) => `<li><b>${esc(n.checks.map((c) => c.title).join('; '))}</b>: ${esc(n.reason)}</li>`),
@@ -223,9 +248,9 @@ ${a.comparison.fixed.length ? `<div class="lbl">Fixed and confirmed by retest</d
 <meta name="generator" content="${esc(m.tool)}">
 <title>${esc(draft ? `DRAFT · ${title}` : title)}</title>
 <style>
-:root{--ink:#15202b;--muted:#566472;--line:#d9dfe5;--bg:#fff;--panel:#f5f7f9;--accent:#1f4e8c;--link:#175cd3;
+:root{--ink:#15202b;--muted:#566472;--line:#d9dfe5;--bg:#fff;--panel:#f5f7f9;--accent:#1f4e8c;--link:#175cd3;--btn-ink:#fff;--acc:#6941c6;--acc-bg:#f4f1fe;--term:#0f1720;--term-ink:#d7e1ea;
 --crit:#8a1538;--crit-bg:#fdf0f4;--high:#b42318;--high-bg:#fef3f2;--med:#9a5b00;--med-bg:#fff7e8;--low:#175cd3;--low-bg:#eff5ff;--ok:#1a7f37;--ok-bg:#edfbf1}
-${brand ? `:root{--accent:${brand};--link:${brand};--brand:${brand}}` : ':root{--brand:var(--accent)}'}
+${brand ? `:root{--accent:${brand};--link:${brand};--brand:${brand}}:root{--btn-ink:${contrastInk(brand)}}` : ':root{--brand:var(--accent)}'}
 @media screen and (prefers-color-scheme:dark){:root:not([data-theme=light]){${DARK}}}
 :root[data-theme=dark]{${DARK}}
 @media screen and (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{background:#fff;padding:6px 8px;border-radius:8px}}:root[data-theme=dark] .logo{background:#fff;padding:6px 8px;border-radius:8px}
@@ -235,7 +260,7 @@ a{color:var(--link)}.skip{position:absolute;left:-999px}.skip:focus{left:16px;to
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar .in{max-width:1000px;margin:0 auto;padding:10px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .bar .who{font-weight:700;margin-right:auto;display:flex;gap:8px;align-items:center}.bar .who span{font-weight:400;color:var(--muted)}
-.btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
+.btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--btn-ink);cursor:pointer}
 .btn.ghost{background:transparent;color:var(--accent)}.btn:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 main{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
 h1{font-size:30px;line-height:1.2;margin:6px 0}h2{font-size:21px;margin:44px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}h3{font-size:16px;margin:0}
@@ -268,6 +293,15 @@ h1{font-size:30px;line-height:1.2;margin:6px 0}h2{font-size:21px;margin:44px 0 1
 ul{margin:4px 0;padding-left:20px}li{margin:2px 0}
 details.tech{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}details.tech summary{cursor:pointer;font-weight:600;color:var(--accent);font-size:14px}
 pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all;margin:4px 0}
+.f-items{list-style:none;margin:0;padding:0}.f-items li{padding:5px 0;border-top:1px dashed var(--line);font-size:13.5px}.f-items li:first-child{border-top:none}
+.subj{font:12.5px ui-monospace,Menlo,monospace;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:0 5px;word-break:break-all}.field{font-size:11.5px;font-weight:600;color:var(--acc);background:var(--acc-bg);border-radius:5px;padding:1px 6px}
+q.ex{display:block;margin:3px 0 0 2px;padding:3px 9px;border-left:3px solid var(--med);background:var(--med-bg);font:12.5px/1.45 ui-monospace,Menlo,monospace;quotes:none;word-break:break-word}.hidtag{font-size:11px;font-weight:700;color:var(--high)}
+.hidden-callout{margin:10px 0;border:1.5px solid var(--high);border-radius:10px;background:var(--high-bg);overflow:hidden}.hc-head{font-size:12px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:var(--high);padding:7px 12px;border-bottom:1px solid var(--high)}.hc-text{font:600 14px/1.5 ui-monospace,Menlo,monospace;padding:9px 12px;color:var(--ink);word-break:break-word}.hc-text::before{content:"⚠ ";font-family:system-ui}
+.term{border-radius:10px;overflow:hidden;border:1px solid #1f2b36;margin:4px 0}.termbar{display:flex;align-items:center;gap:6px;background:#1b2631;color:#9fb0c0;padding:6px 10px;font-size:11px}.termbar span{width:9px;height:9px;border-radius:50%;background:#3b4b5a}.termbar b{margin-left:6px;letter-spacing:.06em}.termbar i{margin-left:auto;font-style:normal;opacity:.8}
+pre.repro{margin:0;border:none;border-radius:0;background:var(--term);color:var(--term-ink);padding:12px 14px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}mark{background:#f5c04a33;color:#ffd479;border-radius:3px;padding:0 2px}
+.owgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0}.ow{border-radius:10px;padding:10px 11px;border:1px solid var(--line);background:var(--bg);font-size:12.5px;display:flex;flex-direction:column;gap:3px;break-inside:avoid}.oc{font-weight:800;font-size:13px}.on{font-weight:600;line-height:1.3}.ol{font-weight:700;font-size:12px}.oids a{font:11.5px ui-monospace,Menlo,monospace;margin-right:4px}
+.o-fail{border-color:var(--high);background:var(--high-bg)}.o-fail .ol{color:var(--high)}.o-pass{border-color:var(--ok);background:var(--ok-bg)}.o-pass .ol{color:var(--ok)}.o-manual{background:repeating-linear-gradient(45deg,var(--panel),var(--panel) 6px,var(--bg) 6px,var(--bg) 12px)}.o-manual .ol{color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:12px}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
 .tracker{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .tracker label{display:flex;flex-direction:column;font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;gap:3px}.tracker .grow{flex:1 1 200px}
 .tracker select,.tracker input{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;font-weight:400;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
@@ -280,7 +314,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:left;ver
 .watermark{display:none}
 footer{margin-top:48px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
-@media (max-width:720px){.toc ol{columns:1}.cover .head{flex-direction:column-reverse}.qa,.cols,.steps{grid-template-columns:1fr}.counts{grid-template-columns:repeat(2,1fr)}.good{columns:1}h1{font-size:24px}.kv th{width:auto}.kv tr{display:block;border-top:1px solid var(--line);padding:6px 0}.kv th,.kv td{display:block;border:none;padding:2px 0}.plan{min-width:560px}.bar .who{flex-basis:100%}}
+@media (max-width:720px){.toc ol{columns:1}.cover .head{flex-direction:column-reverse}.qa,.cols,.steps{grid-template-columns:1fr}.counts,.owgrid{grid-template-columns:repeat(2,1fr)}.good{columns:1}h1{font-size:24px}.kv th{width:auto}.kv tr{display:block;border-top:1px solid var(--line);padding:6px 0}.kv th,.kv td{display:block;border:none;padding:2px 0}.plan{min-width:560px}.bar .who{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   :root{--ink:#000;--muted:#444;--line:#bbb;--bg:#fff;--panel:#f3f3f3}
@@ -292,6 +326,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:12px;font-si
   .finding{display:block!important;break-inside:auto;border-left-width:4px}.fhead{break-after:avoid}
   details.tech>summary{list-style:none;font-size:10pt;color:var(--muted)}
   details.tech::details-content{content-visibility:visible;display:block}
+  pre.repro{background:#f3f3f3;color:#000}mark{background:#ffe9a8;color:#000}.term{border-color:#ccc}.termbar{background:#e8e8e8;color:#333}
   ${draft ? '.watermark{display:block;position:fixed;top:40%;left:0;right:0;text-align:center;font-size:90pt;font-weight:800;color:rgba(180,35,24,.12);transform:rotate(-24deg);z-index:-1}' : '.draft{display:none}'}
 }
 </style>
@@ -320,6 +355,7 @@ ${issueList}
     <div><b>${esc(longDate(m.date))}</b>Assessment date</div>
     <div><b class="mono">${esc(m.assessmentId)}</b>Report ID</div>
     <div><b>${esc(m.classification)}</b>Classification</div>
+    ${a.signature ? `<div><b><span class="prio p-none">✓ Signed</span></b>${esc(a.signature.signer || a.signature.keyId)}</div>` : ''}
   </div>
   <p class="sub" style="margin-top:18px">${esc(m.classification)}: prepared for ${esc(client)} only.${m.assessor.email || m.assessor.website ? ` Questions: ${esc([m.assessor.email, m.assessor.website].filter(Boolean).join(' · '))}` : ''}</p>
 </section>

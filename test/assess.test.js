@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 import { assess, starterReview, verifyAssessment, errorsIn, defaultPriority } from '../src/assess/review.js';
-import { renderAssessmentHtml, quickWins } from '../src/report/assessment-html.js';
+import { renderAssessmentHtml, quickWins, contrastInk } from '../src/report/assessment-html.js';
 import { inlineLogo } from '../src/assess/cli-assess.js';
 import { IMPACT } from '../src/assess/impact.js';
 import { CHECKS } from '../src/checks/registry.js';
@@ -215,6 +215,18 @@ test('letterhead: logo and accent colour are validated; quick wins and the execu
   assert.doesNotMatch(bh, /javascript:|--accent:red|src="javascript/);
   assert.match(bh, /:root{--brand:var\(--accent\)}/);
   assert.doesNotMatch(bh, /<img class="logo"/);
+  assert.match(bh, /class="owgrid"/, 'OWASP visual tile grid in assessment HTML');
+  assert.match(bh, /class="f-items"/, 'chip-formatted affected items in assessment HTML');
+  // Light accent color gets dark button ink for contrast.
+  const lightBrand = clone(example);
+  lightBrand.assessor.accentColor = '#f5b85a';
+  const lh = renderAssessmentHtml(assess(scan, lightBrand));
+  assert.match(lh, /--btn-ink:#15202b/);
+  // Mid-tones get whichever ink reads better (orange: dark 5.5:1 beats white 3.0:1).
+  assert.equal(contrastInk('#e07b39'), '#15202b');
+  assert.equal(contrastInk('#1f8fd1'), '#15202b');
+  assert.equal(contrastInk('#0e6e6e'), '#ffffff');
+  assert.equal(contrastInk('#1f4e8c'), '#ffffff');
 
   assert.throws(() => inlineLogo({ assessor: { logo: 'missing.png' } }, join(dir, 'r.json')), /no such file/);
   assert.throws(() => inlineLogo({ assessor: { logo: 'logo.bmp' } }, join(dir, 'r.json')), /use a \.png/);

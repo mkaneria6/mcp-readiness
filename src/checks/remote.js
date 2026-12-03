@@ -180,10 +180,11 @@ async function checkPrmAndAs(ctx, url, prm) {
 
   const endpoints = { issuer: m.issuer, authorization_endpoint: m.authorization_endpoint, token_endpoint: m.token_endpoint };
   const insecure = Object.entries(endpoints).filter(([, v]) => typeof v === 'string' && !v.startsWith('https://') && !isLocalhost(v));
+  const localEp = Object.values(endpoints).some((v) => typeof v === 'string' && !v.startsWith('https://') && isLocalhost(v));
   const missing = Object.entries(endpoints).filter(([, v]) => !v).map(([k]) => k);
   if (insecure.length) ctx.results.add('MCP-A11', 'fail', `Not HTTPS: ${insecure.map(([k, v]) => `${k}=${v}`).join(', ')}`, { evidence: asEv });
   else if (missing.length) ctx.results.add('MCP-A11', 'warn', `Metadata is missing ${missing.join(', ')}.`, { evidence: asEv });
-  else ctx.results.add('MCP-A11', 'pass', 'Issuer, authorization and token endpoints use HTTPS.', { evidence: asEv });
+  else ctx.results.add('MCP-A11', 'pass', localEp ? 'Issuer, authorization and token endpoints use HTTPS (or localhost for testing).' : 'Issuer, authorization and token endpoints use HTTPS.', { evidence: asEv });
 
   if (m.issuer && stripSlash(m.issuer) === stripSlash(issuer)) ctx.results.add('MCP-A12', 'pass', `issuer = ${m.issuer}`, { evidence: asEv });
   else ctx.results.add('MCP-A12', 'fail', `Metadata issuer (${m.issuer || 'missing'}) differs from the advertised authorization server (${issuer}).`, { evidence: asEv });

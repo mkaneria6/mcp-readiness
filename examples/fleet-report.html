@@ -1,16 +1,28 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI tool and MCP fleet audit — MF-ACA479C0D59B</title>
+<meta name="generator" content="mcpready 0.4.0">
+<title>AI tool and MCP fleet audit — MF-42ECDB5328F2</title>
 <style>
-:root{--fg:#1b1f24;--sub:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9;--bad:#b42318;--badbg:#fef3f2;--warn:#b54708;--warnbg:#fffaeb;--ok:#067647;--okbg:#ecfdf3;--acc:#1f4fd1}
-@media (prefers-color-scheme:dark){:root{--fg:#e6e8eb;--sub:#9aa3ad;--line:#2e343b;--bg:#121418;--soft:#1a1d22;--badbg:#3a1714;--warnbg:#3a2a10;--okbg:#0f2a1c;--bad:#ff8a80;--warn:#ffb74d;--ok:#6fdc9a;--acc:#8fb0ff}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--fg);background:var(--bg)}
-main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+:root{--fg:#1b1f24;--sub:#5b6470;--line:#e3e6ea;--bg:#fff;--soft:#f6f7f9;--bad:#b42318;--badbg:#fef3f2;--warn:#b54708;--warnbg:#fffaeb;--ok:#067647;--okbg:#ecfdf3;--acc:#1f4fd1;--btn-ink:#fff}
+@media screen and (prefers-color-scheme:dark){:root:not([data-theme=light]){--fg:#e6e8eb;--sub:#9aa3ad;--line:#2e343b;--bg:#121418;--soft:#1a1d22;--badbg:#3a1714;--warnbg:#3a2a10;--okbg:#0f2a1c;--bad:#ff8a80;--warn:#ffb74d;--ok:#6fdc9a;--acc:#8fb0ff;--btn-ink:#121418}}
+:root[data-theme=dark]{--fg:#e6e8eb;--sub:#9aa3ad;--line:#2e343b;--bg:#121418;--soft:#1a1d22;--badbg:#3a1714;--warnbg:#3a2a10;--okbg:#0f2a1c;--bad:#ff8a80;--warn:#ffb74d;--ok:#6fdc9a;--acc:#8fb0ff;--btn-ink:#121418}
+*{box-sizing:border-box}html{scroll-padding-top:68px}body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--fg);background:var(--bg)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{max-width:1180px;margin:0 auto;padding:9px 24px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar .who{font-weight:700;margin-right:auto;font-size:14px}.bar .who span{font-weight:400;color:var(--sub)}
+.btn{font:inherit;font-size:13px;padding:5px 11px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:var(--btn-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--acc)}.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 6px}.nav a{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);text-decoration:none;color:var(--fg);background:var(--soft)}.nav a:hover{border-color:var(--acc);color:var(--acc)}
+main{max-width:1180px;margin:0 auto;padding:24px 24px 64px}h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
 .sub{color:var(--sub);font-size:13px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}.lbl{font-weight:600;margin:16px 0 6px}
 .cover{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap;border-bottom:3px solid var(--fg);padding-bottom:16px}
 .headline{font-size:19px;font-weight:600;margin:20px 0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--soft)}
 .tile .v{font-size:28px;font-weight:700}.tile .k{font-weight:600}.tile.bad{background:var(--badbg);border-color:var(--bad)}.tile.bad .v{color:var(--bad)}.tile.warn{background:var(--warnbg)}.tile.ok .v{color:var(--ok)}
+.gbar-wrap{margin:16px 0 4px}.gbar{display:flex;height:26px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}.gbar span{display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden}
+.gb-ok{background:var(--ok)}.gb-warn{background:var(--warn)}.gb-bad{background:var(--bad)}.gb-mute{background:var(--sub)}
+.gleg{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:var(--sub)}.gleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin:40px 0 12px;padding-top:8px;border-top:1px solid var(--line)}.sec-head h2{margin:0;padding:0;border:none}
 ol.acts{padding-left:22px}ol.acts li{margin:6px 0}.t-crit::marker{color:var(--bad);font-weight:700}.t-high::marker{color:var(--warn);font-weight:700}
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}th{font-size:12.5px;color:var(--sub);text-transform:uppercase;letter-spacing:.03em}
 td.num,th.num{text-align:right;white-space:nowrap}.badt{color:var(--bad);font-weight:700}
@@ -19,21 +31,41 @@ td.num,th.num{text-align:right;white-space:nowrap}.badt{color:var(--bad);font-we
 input.filter{width:100%;max-width:360px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin:0 0 10px}
 details summary{cursor:pointer;color:var(--acc)}ul{margin:6px 0;padding-left:20px}a{color:var(--acc)}
 .kv th{width:220px;text-transform:none;font-size:14px;color:var(--fg)}
-@media print{.no-print{display:none}main{padding:0}h2{break-after:avoid}tr{break-inside:avoid}.tile{break-inside:avoid}a{color:inherit}}
-</style></head><body><main>
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
+@media print{.bar,.nav,.no-print,.toast{display:none!important}main{padding:0}h2{break-after:avoid}tr,.tile,.gbar-wrap{break-inside:avoid}a{color:inherit}}
+</style></head><body>
+<div class="bar no-print"><div class="in">
+  <div class="who">Northwind Robotics <span>· MF-42ECDB5328F2</span></div>
+  <button class="btn ghost" type="button" id="copy-exec">Copy executive summary</button>
+  <button class="btn ghost" type="button" data-csv="servers">Export servers CSV</button>
+  <button class="btn ghost" type="button" data-csv="machines">Export machines CSV</button>
+  <button class="btn ghost" type="button" id="theme" aria-label="Switch between light and dark">◐</button>
+  <button class="btn" type="button" id="print">Print or save PDF</button>
+</div></div>
+<main>
 <header class="cover">
   <div><div class="sub">AI tool and MCP security · fleet audit</div><h1>Northwind Robotics</h1>
   <div class="sub">8 machines · scans from 2026-12-03 to 2026-12-03 · prepared by Harbor Light Security</div></div>
-  <div class="sub mono">MF-ACA479C0D59B<br>2026-12-03</div>
+  <div class="sub mono" style="text-align:right">MF-42ECDB5328F2<br>2026-12-03</div>
 </header>
+<nav class="nav no-print" aria-label="Sections">
+  <a href="#h-sum">Summary</a>
+  <a href="#h-srv">MCP servers (10)</a>
+  <a href="#h-chk">Problems (6)</a>
+  <a href="#h-sec">Reused secrets</a>
+  <a href="#h-mac">Machines (8)</a>
+  <a href="#h-skl">Skills &amp; rules</a>
+  <a href="#h-met">Method &amp; integrity</a>
+</nav>
 
 <section aria-labelledby="h-sum"><p class="headline" id="h-sum">6 of 8 machines (75%) have at least one serious AI-tool security problem.</p>
 <div class="tiles"><div class="tile "><div class="v">8</div><div class="k">Machines scanned</div><div class="sub">2 with nothing flagged</div></div><div class="tile bad"><div class="v">6</div><div class="k">Machines with serious problems</div><div class="sub">75% of the fleet</div></div><div class="tile "><div class="v">10</div><div class="k">MCP servers in use</div><div class="sub">18 installs in total</div></div><div class="tile warn"><div class="v">5</div><div class="k">Unapproved (shadow) servers</div><div class="sub">on 5 machines</div></div><div class="tile bad"><div class="v">2</div><div class="k">Known-vulnerable packages</div><div class="sub">on 2 machines</div></div><div class="tile bad"><div class="v">1</div><div class="k">Secrets reused across machines</div><div class="sub">checked on 8 machines</div></div><div class="tile ok"><div class="v">0</div><div class="k">Reachable from the network</div><div class="sub">machines with an open MCP server</div></div><div class="tile "><div class="v">2</div><div class="k">Agent skills</div><div class="sub">distinct skills installed</div></div></div>
+<div class="gbar-wrap"><div class="lbl">Grade distribution across 8 machines</div><div class="gbar" role="img" aria-label="Grade A: 2, Grade C: 2, Grade D: 2, Grade F: 2"><span class="gb-ok" style="width:25.0%" title="Grade A: 2 (25%)">A (2)</span><span class="gb-warn" style="width:25.0%" title="Grade C: 2 (25%)">C (2)</span><span class="gb-bad" style="width:25.0%" title="Grade D: 2 (25%)">D (2)</span><span class="gb-bad" style="width:25.0%" title="Grade F: 2 (25%)">F (2)</span></div><div class="gleg"><span><i class="gb-ok"></i>Grade A: <b>2</b> (25%)</span><span><i class="gb-warn"></i>Grade C: <b>2</b> (25%)</span><span><i class="gb-bad"></i>Grade D: <b>2</b> (25%)</span><span><i class="gb-bad"></i>Grade F: <b>2</b> (25%)</span></div></div>
 <h2>What to do first</h2>
 <ol class="acts"><li class="t-crit">Remove or upgrade mcp-remote on 1 machine (CVE-2025-6514: OS command injection when connecting to an untrusted server (CVSS 9.6); fixed in 0.1.16).<div class="sub">eng-ben</div></li><li class="t-crit">Remove or upgrade postmark-mcp on 1 machine (MAL: postmark-mcp: Unofficial package impersonating Postmark; from 1.0.16 it BCC'd every email to an attacker).<div class="sub">sales-eli</div></li><li class="t-high">Rotate 1 secret that is copied onto several machines, then issue one credential per person.<div class="sub">eng-ana, eng-ben, eng-chen, ops-gus</div></li><li class="t-high">Move plaintext API keys out of AI tool configs (5 machines).<div class="sub">eng-ana, eng-ben, eng-chen, ops-gus, sales-fay</div></li><li class="t-high">Inspect AI rule files with hidden characters (possible backdoor) (1 machine).<div class="sub">eng-ana</div></li><li class="t-high">Review AI rule files that tell the assistant to work against the user (1 machine).<div class="sub">ops-gus</div></li><li class="t-med">Decide on 5 unapproved MCP servers found on 5 machines: approve, replace or remove.</li><li class="t-med">Pin versions for 2 packages launched without one, so an upstream release cannot change what runs.</li></ol>
 </section>
 
-<section><h2>MCP servers in use</h2>
+<section aria-labelledby="h-srv"><div class="sec-head"><h2 id="h-srv">MCP servers in use</h2><button class="btn ghost no-print" type="button" data-csv="servers">Export CSV</button></div>
 <p class="sub">Every MCP server configured in an AI tool on any scanned machine. Servers not on the approved list are shadow MCP.</p>
 <input class="filter no-print" type="search" placeholder="Filter servers, clients or machines" data-filter="srv" aria-label="Filter servers">
 <div class="tw"><table id="srv"><thead><tr><th>Server</th><th class="num">Machines</th><th>AI tools</th><th>Versions</th><th>Approved</th><th>Known vulnerabilities</th><th>Where</th></tr></thead><tbody><tr data-q="npm:mcp-remote remote claude code eng-ben">
@@ -109,7 +141,7 @@ details summary{cursor:pointer;color:var(--acc)}ul{margin:6px 0;padding-left:20p
     <td><details><summary>1</summary>design-hal</details></td></tr></tbody></table></div>
 </section>
 
-<section><h2>Problems across the fleet</h2>
+<section aria-labelledby="h-chk"><h2 id="h-chk">Problems across the fleet</h2>
 <input class="filter no-print" type="search" placeholder="Filter problems or machines" data-filter="chk" aria-label="Filter problems">
 <div class="tw"><table id="chk"><thead><tr><th>Problem</th><th class="num">Failing</th><th class="num">Warnings</th><th class="num">Fleet</th><th>Why it matters</th></tr></thead><tbody><tr data-q="mcp-c01 no plaintext secrets in mcp configs eng-ana eng-ben eng-chen ops-gus sales-fay">
     <td><b>Passwords or API keys are stored in plain text</b><div class="sub">MCP-C01 · high severity</div></td>
@@ -138,9 +170,9 @@ details summary{cursor:pointer;color:var(--acc)}ul{margin:6px 0;padding-left:20p
     <td>If a package author's account is hijacked, the next update runs the attacker's code on this machine with your access.<details><summary>Affected items</summary><ul class="mono"><li>eng-ben: ~/.claude.json → github: npx @modelcontextprotocol/server-github</li><li>sales-fay: ~/.claude.json → hubspot: npx hubspot-mcp-unofficial@latest (@latest always pulls the newest release)</li></ul><p><b>Fix:</b> Pin an exact version (npx -y pkg@1.2.3, uvx pkg==1.2.3, image:tag or @sha256) so an update cannot change what runs.</p></details></td></tr></tbody></table></div>
 </section>
 
-<section><h2>Secrets copied between machines</h2><table><thead><tr><th>Secret</th><th class="num">Machines</th><th>Where</th></tr></thead><tbody><tr><td><b>GitHub token</b><div class="sub mono">ghp_••••2mN4</div></td><td class="num">4</td><td><ul class="mono"><li>eng-ana: ~/.cursor/mcp.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li><li>eng-ben: ~/.claude.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li><li>eng-chen: ~/.cursor/mcp.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li><li>ops-gus: ~/.cursor/mcp.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li></ul></td></tr></tbody></table></section>
+<section aria-labelledby="h-sec"><h2 id="h-sec">Secrets copied between machines</h2><table><thead><tr><th>Secret</th><th class="num">Machines</th><th>Where</th></tr></thead><tbody><tr><td><b>GitHub token</b><div class="sub mono">ghp_••••2mN4</div></td><td class="num">4</td><td><ul class="mono"><li>eng-ana: ~/.cursor/mcp.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li><li>eng-ben: ~/.claude.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li><li>eng-chen: ~/.cursor/mcp.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li><li>ops-gus: ~/.cursor/mcp.json → github · env.GITHUB_PERSONAL_ACCESS_TOKEN</li></ul></td></tr></tbody></table></section>
 
-<section><h2>Machines</h2>
+<section aria-labelledby="h-mac"><div class="sec-head"><h2 id="h-mac">Machines</h2><button class="btn ghost no-print" type="button" data-csv="machines">Export CSV</button></div>
 <input class="filter no-print" type="search" placeholder="Filter machines" data-filter="mac" aria-label="Filter machines">
 <div class="tw"><table id="mac"><thead><tr><th>Machine</th><th class="num">Grade</th><th class="num">Serious</th><th class="num">Failing</th><th class="num">Warnings</th><th class="num">Servers</th><th class="num">Skills</th><th class="num">Rule files</th><th>AI tools</th><th>Report</th></tr></thead><tbody><tr data-q="eng-ana darwin cursor mcp-c01 mcp-k03">
     <td><b>eng-ana</b><div class="sub">darwin · 2026-12-03</div></td>
@@ -193,19 +225,19 @@ details summary{cursor:pointer;color:var(--acc)}ul{margin:6px 0;padding-left:20p
     <td><span class="pill">Fingerprint OK</span></td></tr></tbody></table></div>
 </section>
 
-<section><h2>Agent skills and AI rule files</h2>
+<section aria-labelledby="h-skl"><h2 id="h-skl">Agent skills and AI rule files</h2>
 <div class="lbl">Rule files by tool</div><p>Cursor: 1 file on 1 machine · Codex and other agents: 1 file on 1 machine · GitHub Copilot: 1 file on 1 machine</p>
 <div class="lbl">Skills by how widely they are installed</div>
 <input class="filter no-print" type="search" placeholder="Filter skills" data-filter="skl" aria-label="Filter skills">
 <div class="tw" id="skl"><table><thead><tr><th>Skill</th><th class="num">Machines</th><th>Where</th></tr></thead><tbody><tr data-q="deploy eng-ben eng-chen"><td>deploy</td><td class="num">2</td><td>eng-ben, eng-chen</td></tr><tr data-q="release-notes eng-ana eng-ben"><td>release-notes</td><td class="num">2</td><td>eng-ana, eng-ben</td></tr></tbody></table></div>
 </section>
 
-<section><h2>Method and integrity</h2>
+<section aria-labelledby="h-met"><h2 id="h-met">Method and integrity</h2>
 <table class="kv">
-<tr><th scope="row">Fleet report ID</th><td class="mono">MF-ACA479C0D59B</td></tr>
-<tr><th scope="row">SHA-256</th><td class="mono">aca479c0d59bc75f6ffd7e184631661a6968a16f507b62990f1c92651d01e368</td></tr>
+<tr><th scope="row">Fleet report ID</th><td class="mono">MF-42ECDB5328F2</td></tr>
+<tr><th scope="row">SHA-256</th><td class="mono">42ecdb5328f201462f93589dc8f3f9e23bcf515d4e62ea2c09391fcdb4409d0d</td></tr>
 <tr><th scope="row">Digital signature</th><td>Not signed.</td></tr>
-<tr><th scope="row">Machine reports</th><td>8 file(s) read · 8 included · 0 signed</td></tr>
+<tr><th scope="row">Machine reports</th><td>8 files read · 8 included · 0 signed</td></tr>
 <tr><th scope="row">How it was made</th><td>Each machine ran <code>mcpready local</code>, which reads AI tool configs, skills and rule files on that machine only. This report combines those results; it did not contact any machine. Secret values never leave a machine: at most a keyed fingerprint does.</td></tr>
 <tr><th scope="row">Limits</th><td>Covers the AI tools, folders and advisories that mcpready 0.4.0 knows about, on the machines that sent a report. Machines that did not report are not included.</td></tr>
 </table>
@@ -213,12 +245,39 @@ details summary{cursor:pointer;color:var(--acc)}ul{margin:6px 0;padding-left:20p
 <p class="sub">Check that the JSON fleet report is unaltered with <code>mcpready verify fleet.json</code>.</p>
 </section>
 </main>
+<div class="toast" id="toast" role="status"></div>
+<script type="application/json" id="fleet-data">{"fleetId":"MF-42ECDB5328F2","exec":"Northwind Robotics (MF-42ECDB5328F2)\n8 machines · 2026-12-03 to 2026-12-03 · Harbor Light Security\n\n6 of 8 machines (75%) have at least one serious AI-tool security problem.\nMCP servers: 10 distinct (18 installs) · 5 unapproved (shadow) · 2 vulnerable\n\nWhat to do first:\n1. Remove or upgrade mcp-remote on 1 machine (CVE-2025-6514: OS command injection when connecting to an untrusted server (CVSS 9.6); fixed in 0.1.16).\n2. Remove or upgrade postmark-mcp on 1 machine (MAL: postmark-mcp: Unofficial package impersonating Postmark; from 1.0.16 it BCC'd every email to an attacker).\n3. Rotate 1 secret that is copied onto several machines, then issue one credential per person.\n4. Move plaintext API keys out of AI tool configs (5 machines).\n5. Inspect AI rule files with hidden characters (possible backdoor) (1 machine).","servers":[["server_key","package","names","machines","pct_fleet","ai_tools","versions","unpinned_machines","approved","advisories"],["npm:mcp-remote","mcp-remote","remote",1,"13%","Claude Code","0.1.10",0,"false","CVE-2025-6514"],["npm:postmark-mcp","postmark-mcp","postmark",1,"13%","Claude Code","1.0.16",0,"false","MAL: postmark-mcp"],["npm:hubspot-mcp-unofficial","hubspot-mcp-unofficial","hubspot",1,"13%","Claude Code","latest",1,"false",""],["npm:mcp-server-kubernetes","mcp-server-kubernetes","k8s",1,"13%","Cursor","2.4.0",0,"false",""],["pypi:docs-mcp","docs-mcp","docs",1,"13%","Codex","1.2.0",0,"false",""],["npm:@modelcontextprotocol/server-github","@modelcontextprotocol/server-github","github",4,"50%","Claude Code; Cursor","2025.4.8; unpinned",1,"true",""],["npm:@notionhq/notion-mcp-server","@notionhq/notion-mcp-server","notion",3,"38%","Claude Code; Cursor","1.9.0",0,"true",""],["url:https://mcp.linear.app/mcp","","linear",3,"38%","Cursor","",0,"true",""],["url:https://mcp.sentry.dev/mcp","","sentry",2,"25%","Cursor","",0,"true",""],["url:https://mcp.figma.com/mcp","","figma",1,"13%","Cursor","",0,"true",""]],"machines":[["machine","platform","scanned","grade","score","serious_high_fails","failing_checks","warnings","servers","skills","rule_files","ai_tools","signed"],["eng-ana","darwin","2026-12-03","C",75,2,"MCP-C01; MCP-K03","MCP-C07",3,1,1,"Cursor","no"],["eng-ben","darwin","2026-12-03","F",55,2,"MCP-C01; MCP-C05","MCP-C06; MCP-C07",2,2,0,"Claude Code","no"],["ops-gus","darwin","2026-12-03","D",69,2,"MCP-C01; MCP-K04","MCP-C07",3,0,1,"Cursor","no"],["eng-chen","darwin","2026-12-03","C",83,1,"MCP-C01","MCP-C07",3,1,0,"Cursor","no"],["sales-eli","darwin","2026-12-03","D",62,1,"MCP-C05","",2,0,0,"Claude Code","no"],["sales-fay","darwin","2026-12-03","F",58,1,"MCP-C01","MCP-C06; MCP-C07",2,0,0,"Claude Code","no"],["design-hal","darwin","2026-12-03","A",100,0,"","",2,0,0,"Cursor","no"],["eng-dana","darwin","2026-12-03","A",100,0,"","",1,0,1,"Codex","no"]]}</script>
 <script>
-for (const box of document.querySelectorAll('[data-filter]')) {
-  const root = document.getElementById(box.dataset.filter);
-  box.addEventListener('input', () => { const q = box.value.trim().toLowerCase(); for (const tr of root.querySelectorAll('tr[data-q]')) tr.hidden = q && !tr.dataset.q.includes(q); });
-}
-addEventListener('beforeprint', () => document.querySelectorAll('details').forEach((d) => { d.dataset.wasOpen = d.open; d.open = true; }));
-addEventListener('afterprint', () => document.querySelectorAll('details').forEach((d) => { d.open = d.dataset.wasOpen === 'true'; }));
+(() => {
+  const D = JSON.parse(document.getElementById('fleet-data').textContent);
+  try { const t = localStorage.getItem('mcpready:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  const toast = (m) => { const el = document.getElementById('toast'); el.textContent = m; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1800); };
+  for (const box of document.querySelectorAll('[data-filter]')) {
+    const root = document.getElementById(box.dataset.filter);
+    box.addEventListener('input', () => { const q = box.value.trim().toLowerCase(); for (const tr of root.querySelectorAll('tr[data-q]')) tr.hidden = q && !tr.dataset.q.includes(q); });
+  }
+  // Values come from laptop configs; a leading = + - @ would run as a spreadsheet formula.
+  const csvCell = (v) => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  for (const b of document.querySelectorAll('[data-csv]')) {
+    b.addEventListener('click', () => {
+      const rows = D[b.dataset.csv]; if (!rows) return;
+      const csv = rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = D.fleetId + '-' + b.dataset.csv + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('Exported ' + b.dataset.csv + ' CSV');
+    });
+  }
+  document.getElementById('copy-exec')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(D.exec); toast('Executive summary copied'); } catch (e) { toast('Copy failed'); }
+  });
+  document.getElementById('theme')?.addEventListener('click', () => {
+    const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next; try { localStorage.setItem('mcpready:theme', next); } catch (e) {}
+  });
+  document.getElementById('print')?.addEventListener('click', () => window.print());
+  addEventListener('beforeprint', () => document.querySelectorAll('details').forEach((d) => { d.dataset.wasOpen = d.open; d.open = true; }));
+  addEventListener('afterprint', () => document.querySelectorAll('details').forEach((d) => { d.open = d.dataset.wasOpen === 'true'; }));
+})();
 </script>
 </body></html>

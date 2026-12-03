@@ -62,7 +62,7 @@ function ring(score) {
 }
 
 // ── Affected items: "where → field: what — "excerpt"" becomes chips ───────
-function itemHtml(d) {
+export function itemHtml(d) {
   let text = String(d);
   let hidden = '';
   const h = text.match(/^([^]*?)\s*— hidden text reads: "([^]*)"$/);
@@ -80,11 +80,11 @@ function itemHtml(d) {
   return `<li>${body}${excerpt ? ` <q class="ex">${esc(excerpt)}</q>` : ''}${hidden ? ` <span class="hidtag">hidden text</span>` : ''}</li>`;
 }
 
-function hiddenPayloads(r) {
-  return r.details.map((d) => String(d).match(/— hidden text reads: "([^]*)"$/)?.[1]).filter(Boolean);
+export function hiddenPayloads(r) {
+  return (r.details || []).map((d) => String(d).match(/— hidden text reads: "([^]*)"$/)?.[1]).filter(Boolean);
 }
 
-function reproHtml(lines) {
+export function reproHtml(lines) {
   const code = esc(lines.join('\n')).replace(/\$(?:\{)?[A-Z][A-Z0-9_]*\}?|&lt;value&gt;/g, (m) => `<mark>${m}</mark>`);
   return `<div class="term"><div class="termbar"><span></span><span></span><span></span><b>BASH · REPRODUCE</b><i>placeholders like <mark>$MCP_TOKEN</mark> stand in for secrets</i></div><pre class="repro">${code}</pre></div>`;
 }
@@ -220,8 +220,18 @@ function inventoryCards(meta, results) {
       }).join('') : '<div class="srv sub">No servers configured.</div>';
     return `<div class="tool"><div class="th"><b>${esc(f.client)}</b> <span class="scope sc-${esc(slug(f.scope))}">${esc(f.scope)}</span></div><div class="mono sub path">${esc(f.file)}</div>${rows}</div>`;
   });
-  const skills = meta.skills?.length ? `<div class="tool"><div class="th"><b>Agent skills</b> <span class="scope">${meta.skills.length}</span></div>${meta.skills.slice(0, 12).map((k) => `<div class="srv"><b>${esc(k.name)}</b><div class="mono sub tgt">${esc(k.dir)}</div></div>`).join('')}${meta.skills.length > 12 ? `<div class="srv sub">…and ${meta.skills.length - 12} more</div>` : ''}</div>` : '';
-  const rules = meta.ruleFiles?.length ? `<div class="tool"><div class="th"><b>AI rule files</b> <span class="scope">${meta.ruleFiles.length}</span></div>${meta.ruleFiles.slice(0, 12).map((k) => `<div class="srv"><b>${esc(k.tool)}</b> <span class="tp">${esc(k.scope)}</span><div class="mono sub tgt">${esc(k.file)}</div></div>`).join('')}${meta.ruleFiles.length > 12 ? `<div class="srv sub">…and ${meta.ruleFiles.length - 12} more</div>` : ''}</div>` : '';
+  const pathState = (ids, needle) => {
+    const hits = flagged.filter((r) => ids.includes(r.id) && r.details.some((d) => String(d).includes(needle)));
+    return { tone: hits.some((r) => r.status === 'fail') ? 'fail' : hits.length ? 'warn' : 'ok', ids: hits.map((r) => r.id) };
+  };
+  const skills = meta.skills?.length ? `<div class="tool"><div class="th"><b>Agent skills</b> <span class="scope">${meta.skills.length}</span></div>${meta.skills.slice(0, 12).map((k) => {
+    const st = pathState(['MCP-K01', 'MCP-K02'], k.dir);
+    return `<div class="srv"><i class="dot d-${st.tone}" title="${esc(st.ids.join(', ') || 'no issues')}"></i><b>${esc(k.name)}</b>${st.ids.length ? ` <span class="sids">${st.ids.map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}</span>` : ''}<div class="mono sub tgt">${esc(k.dir)}</div></div>`;
+  }).join('')}${meta.skills.length > 12 ? `<div class="srv sub">…and ${meta.skills.length - 12} more</div>` : ''}</div>` : '';
+  const rules = meta.ruleFiles?.length ? `<div class="tool"><div class="th"><b>AI rule files</b> <span class="scope">${meta.ruleFiles.length}</span></div>${meta.ruleFiles.slice(0, 12).map((k) => {
+    const st = pathState(['MCP-K03', 'MCP-K04'], k.file);
+    return `<div class="srv"><i class="dot d-${st.tone}" title="${esc(st.ids.join(', ') || 'no issues')}"></i><b>${esc(k.tool)}</b> <span class="tp">${esc(k.scope)}</span>${st.ids.length ? ` <span class="sids">${st.ids.map((id) => `<a href="#${esc(id)}">${esc(id)}</a>`).join(' ')}</span>` : ''}<div class="mono sub tgt">${esc(k.file)}</div></div>`;
+  }).join('')}${meta.ruleFiles.length > 12 ? `<div class="srv sub">…and ${meta.ruleFiles.length - 12} more</div>` : ''}</div>` : '';
   if (!cards.length && !skills && !rules) return '<p>No AI tool configurations found.</p>';
   return `<div class="tools">${cards.join('')}${skills}${rules}</div>`;
 }
@@ -245,7 +255,8 @@ main{padding:32px 36px 60px;min-width:0}h1{font-size:25px;margin:0 0 2px;letter-
 .hero.g-good{--gc:var(--pass);--gt:var(--pass-bg)}.hero.g-mid{--gc:var(--warn);--gt:var(--warn-bg)}.hero.g-bad{--gc:var(--fail);--gt:var(--fail-bg)}
 .ring{width:150px;height:150px}.ring .track{fill:none;stroke:var(--line);stroke-width:10}.ring .arc{fill:none;stroke:var(--gc);stroke-width:10;stroke-linecap:round}.ring .g{font-size:46px;font-weight:800;fill:var(--gc)}.ring .v{font-size:12px;fill:var(--muted);font-weight:600}
 .kicker{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gc)}.verdict{font-size:18px;font-weight:700;margin:6px 0}.target{overflow-wrap:anywhere}
-.pills-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}.pill.capped{border-color:var(--fail);color:var(--fail);background:var(--fail-bg)}
+.pills-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}.pill.capped{border-color:var(--fail);color:var(--fail);background:var(--fail-bg)}.pill.signed{border-color:var(--pass);color:var(--pass);background:var(--pass-bg)}
+.topfix{margin:16px 0 0;border:1px solid var(--line);border-left:4px solid var(--fail);border-radius:12px;padding:12px 16px;background:var(--card);box-shadow:var(--shadow)}.topfix h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--fail);margin:0 0 6px}.topfix ol{margin:0;padding-left:20px}.topfix li{margin:5px 0;font-size:13.5px}.topfix .sub{display:block;margin-top:1px}
 .decision{border-radius:12px;padding:14px 16px;border:1px solid var(--line);background:var(--card)}.decision .big{font-size:16px;font-weight:800}.decision.ok{border-color:var(--pass);background:var(--pass-bg)}.decision.bad{border-color:var(--fail);background:var(--fail-bg)}.decision ul{margin:8px 0 0 18px;padding:0;font-size:13px}
 .meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 2px 0;color:var(--muted);font-size:12.5px}.meta b{color:var(--ink);font-weight:600}
 .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:16px 0}.cat{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);text-decoration:none;color:var(--ink);border-left-width:4px;background:var(--card)}
@@ -391,6 +402,7 @@ export function renderHtml(report, { preparedFor, assessor } = {}) {
       <span class="pill"><span class="s-pass">●</span> ${score.counts.pass} passed</span>
       ${score.counts.accepted ? `<span class="pill"><span class="s-accepted">●</span> ${score.counts.accepted} accepted</span>` : ''}
       ${score.capped ? `<span class="pill capped">Grade capped at ${esc(score.cappedBy)} by ${score.cappedBy === 'C' ? 'a high-severity vulnerability' : 'an open vulnerability'}</span>` : ''}
+      ${report.signature ? `<span class="pill signed" title="${esc(describeSignature(report.signature))}">✓ Signed${report.signature.signer ? ` · ${esc(report.signature.signer)}` : ''}</span>` : ''}
     </div>
   </div>
   ${decision}
@@ -401,9 +413,15 @@ export function renderHtml(report, { preparedFor, assessor } = {}) {
   <div><b>Date</b> ${esc(date(meta.finishedAt))}</div>
   <div><b>Scanner</b> ${esc(meta.tool)}</div>
   <div><b>Report ID</b> <span class="mono">${esc(meta.reportId || '—')}</span></div>
+  ${report.signature ? `<div><b>Signature</b> ${esc(describeSignature(report.signature))}</div>` : ''}
 </div>
 ${categoryStrip(results)}
 ${tiles}
+${(() => {
+  const top = issues.filter((r) => r.status === 'fail' || r.status === 'warn').slice(0, 3);
+  if (!top.length) return '';
+  return `<div class="topfix"><h3>Fix first</h3><ol>${top.map((r) => `<li><a href="#${esc(r.id)}" class="mono">${esc(r.id)}</a> <b>${esc(r.title)}</b> ${sevChip(r.severity)} ${typeChip(r.type)}<span class="sub">${esc(r.fix)}</span></li>`).join('')}</ol></div>`;
+})()}
 </section>
 
 <section id="scope"><h2>${local ? 'Scope and inventory' : 'Scope and method'}</h2>
