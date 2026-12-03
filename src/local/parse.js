@@ -22,11 +22,30 @@ export function parseJsonc(text) {
     out += ch;
     i++;
   }
-  // Trailing commas before } or ]
-  out = out.replace(/,(\s*[}\]])/g, '$1');
-  if (out.charCodeAt(0) === 0xFEFF) out = out.slice(1);
-  return JSON.parse(out);
+  // Strip trailing commas before } or ], without touching string literals.
+  let clean = '';
+  inString = false;
+  for (let j = 0; j < out.length; j++) {
+    const ch = out[j];
+    if (inString) {
+      clean += ch;
+      if (ch === '\\') { clean += out[++j] ?? ''; continue; }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; clean += ch; continue; }
+    if (ch === ',') {
+      let k = j + 1;
+      while (k < out.length && /\s/.test(out[k])) k++;
+      if (out[k] === '}' || out[k] === ']') continue;
+    }
+    clean += ch;
+  }
+  if (clean.charCodeAt(0) === 0xFEFF) clean = clean.slice(1);
+  return JSON.parse(clean);
 }
+
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 // Minimal TOML: tables, dotted table headers, key = value with strings,
 // numbers, booleans, arrays and inline tables. Enough for Codex config.
@@ -39,9 +58,11 @@ export function parseTomlSubset(text) {
     if (!line) continue;
     const header = line.match(/^\[\s*([^\[\]]+?)\s*\]$/);
     if (header) {
+      const parts = splitDotted(header[1]);
+      if (parts.some((p) => UNSAFE_KEYS.has(p))) { current = Object.create(null); continue; }
       current = root;
-      for (const part of splitDotted(header[1])) {
-        current[part] = current[part] && typeof current[part] === 'object' ? current[part] : {};
+      for (const part of parts) {
+        current[part] = Object.hasOwn(current, part) && current[part] && typeof current[part] === 'object' ? current[part] : {};
         current = current[part];
       }
       continue;
@@ -53,8 +74,9 @@ export function parseTomlSubset(text) {
     let raw = line.slice(eq + 1).trim();
     // Multi-line arrays / inline tables
     while (!balanced(raw) && n + 1 < lines.length) raw += ` ${stripTomlComment(lines[++n]).trim()}`;
+    if (keyParts.some((p) => UNSAFE_KEYS.has(p))) continue;
     let target = current;
-    for (const k of keyParts.slice(0, -1)) { target[k] = target[k] && typeof target[k] === 'object' ? target[k] : {}; target = target[k]; }
+    for (const k of keyParts.slice(0, -1)) { target[k] = Object.hasOwn(target, k) && target[k] && typeof target[k] === 'object' ? target[k] : {}; target = target[k]; }
     try { target[keyParts.at(-1)] = parseTomlValue(raw); } catch { /* skip unparseable value */ }
   }
   return root;
@@ -138,7 +160,8 @@ function readValue(p) {
       else { while (p.i < p.s.length && /[A-Za-z0-9_\-.]/.test(p.s[p.i])) key += p.s[p.i++]; }
       skipWs(p);
       if (p.s[p.i] === '=') p.i++;
-      obj[key] = readValue(p);
+      const val = readValue(p);
+      if (!UNSAFE_KEYS.has(key)) obj[key] = val;
     }
   }
   let tok = '';

@@ -4,7 +4,7 @@
 
 import { readFileSync, statSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, relative, isAbsolute } from 'node:path';
+import { dirname, relative, isAbsolute, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { Results } from '../results.js';
 import { score } from '../score.js';
@@ -107,7 +107,8 @@ export async function scanLocal(options = {}) {
 
 function tidyPath(p, home) {
   if (!p) return p;
-  if (p.startsWith(home)) return `~${p.slice(home.length)}`;
+  if (p === home) return '~';
+  if (p.startsWith(`${home}${sep}`)) return `~${p.slice(home.length)}`;
   const rel = relative(process.cwd(), p);
   return rel && !rel.startsWith('..') && !isAbsolute(rel) ? `./${rel}` : p;
 }
@@ -278,9 +279,8 @@ async function connectAndInspect(results, servers, notes, options) {
         const l = await c.listTools();
         tools.push(...l.tools.map(prefix));
       } else if (s.server.command) {
-        const cmd = [s.server.command, ...s.server.args].map((a) => (/[\s"'$`\\]/.test(a) ? `'${a.replace(/'/g, `'\\''`)}'` : a)).join(' ');
         const env = Object.fromEntries(Object.entries(s.server.env).map(([k, v]) => [k, String(v)]));
-        const c = new StdioMcpClient(cmd, { timeoutMs: options.timeoutMs || 15000, env });
+        const c = new StdioMcpClient({ command: s.server.command, args: s.server.args }, { timeoutMs: options.timeoutMs || 15000, env });
         const conn = await c.connect();
         if (!conn.connected) { errors.push(`${s.name}: ${conn.error}`); await c.close(); continue; }
         const l = await c.listTools();

@@ -2,7 +2,7 @@
 // characters, instructions aimed at the model, and risky commands.
 
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, extname, sep } from 'node:path';
 import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags } from '../checks/tools.js';
 
 const SCRIPT_EXT = new Set(['.sh', '.bash', '.zsh', '.py', '.js', '.mjs', '.cjs', '.ts', '.rb', '.ps1', '.md']);
@@ -49,7 +49,7 @@ export function scanSkills(roots, display = (p) => p) {
     for (const f of files) if (/SKILL\.md$/i.test(f)) skillDirs.add(f.replace(/[\\/]SKILL\.md$/i, ''));
     for (const d of skillDirs) skills.push({ dir: d, name: d.split(/[\\/]/).pop() });
     for (const f of files) {
-      const inSkill = [...skillDirs].some((d) => f.startsWith(d));
+      const inSkill = [...skillDirs].some((d) => f === d || f.startsWith(`${d}${sep}`));
       if (!inSkill || !SCRIPT_EXT.has(extname(f).toLowerCase())) continue;
       let text;
       try { if (statSync(f).size > MAX_BYTES) continue; text = readFileSync(f, 'utf8'); } catch { continue; }

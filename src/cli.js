@@ -325,10 +325,10 @@ export async function main(argv) {
     process.stdout.write(`${text}\n`);
   }
   if (report.gate) return report.gate.decision === 'PASS' ? 0 : 1;
-  let code = exitCodeFor(report.results, failOn);
   if (o['fail-on-new'] && report.diff) {
+    if (failOn === 'none') return 0;
     const order = ['info', 'low', 'medium', 'high'];
-    if (failOn !== 'none' && report.diff.newFindings.some((f) => order.indexOf(f.severity) >= order.indexOf(failOn))) code = 1;
+    return report.diff.newFindings.some((f) => f.status === 'fail' && order.indexOf(f.severity) >= order.indexOf(failOn)) ? 1 : 0;
   }
-  return code;
+  return exitCodeFor(report.results, failOn);
 }

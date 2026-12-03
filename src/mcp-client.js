@@ -148,7 +148,10 @@ export class StdioMcpClient {
   }
 
   start() {
-    this.proc = spawn(this.command, { shell: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...this.env } });
+    const env = { ...process.env, ...this.env };
+    this.proc = typeof this.command === 'object'
+      ? spawn(this.command.command, this.command.args || [], { shell: false, stdio: ['pipe', 'pipe', 'pipe'], env })
+      : spawn(this.command, { shell: true, stdio: ['pipe', 'pipe', 'pipe'], env });
     let buf = '';
     this.proc.stdout.on('data', (d) => {
       buf += d.toString('utf8');

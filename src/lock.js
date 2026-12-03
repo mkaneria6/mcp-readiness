@@ -1,5 +1,5 @@
 // Tool-definition pinning. A SHA-256 fingerprint of each tool's name,
-// description, input schema and annotations is written to a lockfile; later
+// description, input and output schemas and annotations is written to a lockfile; later
 // scans flag any silent change ("rug-pull" protection).
 
 import { createHash } from 'node:crypto';
@@ -20,7 +20,7 @@ export function fingerprintTools(tools) {
   const out = {};
   for (const t of tools) {
     out[t.name] = {
-      sha256: sha({ name: t.name, description: t.description ?? null, inputSchema: t.inputSchema ?? null, annotations: t.annotations ?? null }),
+      sha256: sha({ name: t.name, description: t.description ?? null, inputSchema: t.inputSchema ?? null, annotations: t.annotations ?? null, outputSchema: t.outputSchema ?? null }),
       fields: {
         description: sha(t.description ?? null),
         inputSchema: sha(t.inputSchema ?? null),
@@ -56,7 +56,12 @@ export function compareWithLock(lockPath, tools) {
   const changed = [];
   for (const n of Object.keys(current)) {
     if (!before[n] || before[n].sha256 === current[n].sha256) continue;
-    const fields = Object.keys(current[n].fields).filter((f) => before[n].fields?.[f] !== current[n].fields[f]);
+    // Lockfiles written before a field was fingerprinted (e.g. outputSchema)
+    // have no hash for it: compare only the fields the lock recorded, so an
+    // upgrade alone never reports every tool as changed.
+    const recorded = before[n].fields ? Object.keys(current[n].fields).filter((f) => f in before[n].fields) : Object.keys(current[n].fields);
+    const fields = recorded.filter((f) => before[n].fields?.[f] !== current[n].fields[f]);
+    if (before[n].fields && fields.length === 0) continue;
     changed.push({ name: n, fields });
   }
   return { exists: true, added, removed, changed, lockedAt: lock.generatedAt };

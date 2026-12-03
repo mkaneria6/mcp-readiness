@@ -191,6 +191,13 @@ test('CLI: init-policy, policy gate exit codes, baseline, verify, frameworks', a
   assert.match(r.stdout, /Since the baseline/);
   assert.match(r.stdout, /different target/);
 
+  // Scanning the same failing server against its own baseline with --fail-on-new exits 0 (no new findings).
+  const badPlain = join(tmp, 'bad-plain.json');
+  r = await cli(['scan', bad.url, '--format', 'json', '--output', badPlain]);
+  assert.equal(r.status, 1, 'bad server fails without --fail-on-new');
+  r = await cli(['scan', bad.url, '--baseline', badPlain, '--fail-on-new']);
+  assert.equal(r.status, 0, `--fail-on-new should exit 0 when no new findings exist:\n${r.stdout}\n${r.stderr}`);
+
   r = await cli(['frameworks']);
   assert.match(r.stdout, /MCP01 {2}Token Mismanagement & Secret Exposure/);
   assert.match(r.stdout, /MCP08 {2}Lack of Audit and Telemetry\n {8}not assessed/);

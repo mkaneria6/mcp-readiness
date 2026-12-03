@@ -2,6 +2,7 @@
 
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'vendor', '.venv', 'venv', '__pycache__', '.next', 'coverage', 'target', '.turbo', '.cache']);
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -50,16 +51,28 @@ function mask(s) {
   return s.length <= 8 ? '****' : `${s.slice(0, 4)}…${s.slice(-2)}`;
 }
 
+// List files to scan: in a git repo, respect .gitignore while still scanning
+// tracked files (even if later ignored) and untracked non-ignored files.
+function listRepoFiles(root) {
+  const git = spawnSync('git', ['-C', root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', timeout: 5000, maxBuffer: 16 * 1024 * 1024 });
+  if (git.status === 0 && git.stdout !== undefined) {
+    return git.stdout.split('\0').filter(Boolean).slice(0, MAX_FILES).map((rel) => join(root, rel)).filter((f) => existsSync(f));
+  }
+  return [...walk(root)];
+}
+
 export function checkRepo(ctx, root) {
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     for (const id of ['MCP-R01', 'MCP-R02', 'MCP-R03', 'MCP-R04', 'MCP-R05']) ctx.results.add(id, 'skip', `${root} is not a directory.`);
     return;
   }
 
+  const files = listRepoFiles(root);
+
   // R01 secrets
   const findings = [];
   const locations = [];
-  for (const file of walk(root)) {
+  for (const file of files) {
     const rel = relative(root, file);
     if (/(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|.*\.min\.js|.*\.map)$/.test(rel)) continue;
     const text = readText(file);
@@ -124,7 +137,7 @@ export function checkRepo(ctx, root) {
 
   // R05 committed .env
   const envFiles = [];
-  for (const file of walk(root)) {
+  for (const file of files) {
     const rel = relative(root, file);
     if (/(^|\/)\.env(\.(local|production|prod|development|dev|staging))?$/.test(rel)) envFiles.push(rel);
   }

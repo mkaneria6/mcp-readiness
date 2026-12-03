@@ -150,6 +150,10 @@ export function applyPolicy(report, policy, now = new Date()) {
   }
 
   report.score = score(report.results); // disabled checks no longer count
+  if (report.diff) {
+    report.diff.gradeTo = report.score.grade;
+    report.diff.scoreTo = report.score.value;
+  }
 
   const reasons = [];
   const blockOn = policy.blockOn || 'high';
