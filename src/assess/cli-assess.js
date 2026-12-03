@@ -1,7 +1,8 @@
 // `mcpready init-review` and `mcpready assess`: from a scan to a client report.
 
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { assess, loadReview, starterReview, isAssessment, errorsIn } from './review.js';
+import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { dirname, resolve, extname } from 'node:path';
+import { assess, loadReview, starterReview, isAssessment, errorsIn, LOGO_MAX_BYTES } from './review.js';
 import { renderAssessmentHtml } from '../report/assessment-html.js';
 import { maybeSign } from '../cli-trust.js';
 
@@ -16,6 +17,22 @@ function readScan(file) {
   if (isAssessment(doc)) throw new Error(`${file} is an assessment, not a scan. Pass the scan JSON (mcpready scan/local --format json).`);
   if (!Array.isArray(doc.results) || !doc.meta) throw new Error(`${file} is not an mcpready JSON report. Create one with --format json or --report json:<file>.`);
   return doc;
+}
+
+const LOGO_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+
+// assessor.logo may name an image file (relative to the review file); the
+// report embeds it so the HTML stays a single self-contained file.
+export function inlineLogo(review, reviewFile) {
+  const logo = review.assessor?.logo;
+  if (typeof logo !== 'string' || !logo.trim() || logo.trim().startsWith('data:')) return review;
+  const file = resolve(dirname(reviewFile), logo.trim());
+  const type = LOGO_TYPES[extname(file).toLowerCase()];
+  if (!type) throw new Error(`assessor.logo ${logo}: use a .png, .jpg, .gif, .webp or .svg file`);
+  let size;
+  try { size = statSync(file).size; } catch (e) { throw new Error(`assessor.logo ${logo}: ${e.code === 'ENOENT' ? `no such file (looked in ${file})` : e.message}`); }
+  if (size > LOGO_MAX_BYTES) throw new Error(`assessor.logo ${logo} is ${Math.round(size / 1024)} KB; keep it under ${LOGO_MAX_BYTES / 1024} KB`);
+  return { ...review, assessor: { ...review.assessor, logo: `data:${type};base64,${readFileSync(file).toString('base64')}` } };
 }
 
 export function initReviewCommand(positionals, out, err) {
@@ -49,7 +66,7 @@ export function assessCommand(positionals, o, out, err) {
     const scan = readScan(scanFile);
     let reviewText;
     try { reviewText = readFileSync(o.review, 'utf8'); } catch (e) { throw new Error(`could not read review ${o.review}: ${e.code === 'ENOENT' ? 'no such file (create one with mcpready init-review)' : e.message}`); }
-    const review = loadReview(reviewText, o.review);
+    const review = inlineLogo(loadReview(reviewText, o.review), o.review);
     const previous = o.previous ? readJson(o.previous, 'previous assessment') : null;
     if (previous && !isAssessment(previous)) throw new Error(`${o.previous} is not an assessment JSON (make one with --report json:assessment.json).`);
     doc = assess(scan, review, { previous });

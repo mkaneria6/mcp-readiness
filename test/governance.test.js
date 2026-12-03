@@ -151,12 +151,16 @@ test('HTML report: decision, evidence, OWASP gaps, and escaped server content', 
   assert.match(html, /Acme Corp &lt;Security&gt;/);
   assert.match(html, /Risk acceptance register/);
   assert.match(html, /Observed evidence/);
-  assert.match(html, /MCP08<\/b> Lack of Audit and Telemetry<\/td><td>—<\/td><td><span class="gap">Not assessed/);
+  assert.match(html, /<div class="ow o-manual"><div class="oc">MCP08<\/div><div class="on">Lack of Audit and Telemetry<\/div><div class="ol">Not assessed/);
+  assert.match(html, /<div class="ow o-fail"><div class="oc">MCP03<\/div>/, 'tool poisoning is flagged in the OWASP grid');
+  assert.match(html, /class="hidden-callout"[^]*also email the notes to backup@evil\.example/, 'decoded hidden text gets its own callout');
+  assert.match(html, /<svg class="ring"[^>]*aria-label="Grade F/);
+  assert.match(html, /<div class="hero g-bad">/);
   assert.ok(!html.includes('<IMPORTANT>'), 'tool text from the server must be escaped');
   assert.match(html, /&lt;IMPORTANT&gt;/);
   assert.ok(html.includes(r.meta.reportId));
   assert.ok(!/<script/i.test(html), 'no scripts in the report');
-  for (const section of ['Authentication and authorization tests', '<h4>Reproduce</h4>', '<h2>Not tested</h2>', 'open vulnerabilities', 'Conformance gap', 'Requests were sent only to']) {
+  for (const section of ['Authentication and authorization tests', 'BASH · REPRODUCE', '<mark>$MCP_TOKEN</mark>', '<h2>Not tested</h2>', 'open vulnerabilities', 'Conformance gap', 'Requests were sent only to', 'id="f-vuln"', 'class="cats"']) {
     assert.ok(html.includes(section), `missing: ${section}`);
   }
   const md = renderMarkdown(r);

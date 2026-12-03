@@ -24,6 +24,9 @@ const tidy = (s) => String(s ?? '').replace(/\b(\d+)((?: [a-z-]+){1,6})\((e?s)\)
 const ICON = { critical: '◆', high: '▲', medium: '●', low: '○', none: '✓' };
 const STATUS = [['open', 'Open'], ['progress', 'In progress'], ['fixed', 'Fixed, awaiting retest'], ['wontfix', 'Will not fix']];
 
+const DARK = '--ink:#e6ebf0;--muted:#a3b0bd;--line:#33404d;--bg:#11171d;--panel:#18212a;--accent:#8db7f0;--link:#8db7f0;'
+  + '--crit:#ff8fb1;--crit-bg:#3a1422;--high:#ff9b8f;--high-bg:#3a1714;--med:#f5c26b;--med-bg:#33260f;--low:#9cc2ff;--low-bg:#14243d;--ok:#7ddc95;--ok-bg:#12301c';
+
 function prio(p, { big = false } = {}) {
   const label = p === 'none' ? 'No real risk found' : PRIORITY_INFO[p].label;
   return `<span class="prio p-${p}${big ? ' big' : ''}"><span aria-hidden="true">${ICON[p]}</span> ${esc(label)}</span>`;
@@ -39,6 +42,30 @@ function frameworks(f) {
   if (f.frameworks?.nist?.length) out.push(`NIST ${f.frameworks.nist.join(', ')}`);
   if (f.frameworks?.nsa?.length) out.push(`NSA CSI: ${f.frameworks.nsa.map((n) => `“${n}”`).join(', ')}`);
   return out.join(' · ');
+}
+
+// Fixes that are usually a config change or a one-line edit, with a typical effort.
+const QUICK_WINS = {
+  'MCP-C01': ['15 minutes', 'Move each secret into an environment variable and rotate it.'],
+  'MCP-C02': ['30 minutes', 'Rotate the secret, then reference it from the environment instead of the file.'],
+  'MCP-C03': ['5 minutes', 'Change http:// to https:// in the config.'],
+  'MCP-C05': ['10 minutes', 'Upgrade the package to the fixed version, or remove it.'],
+  'MCP-C06': ['10 minutes', 'Add an exact version to each launched package.'],
+  'MCP-C07': ['2 minutes', 'Run chmod 600 on the config files that hold secrets.'],
+  'MCP-C08': ['5 minutes', 'Turn off auto-approve so each tool call is confirmed.'],
+  'MCP-K01': ['10 minutes', 'Delete the skill or strip the invisible characters.'],
+  'MCP-K03': ['10 minutes', 'Strip the invisible characters from the rule file.'],
+  'MCP-T02': ['10 minutes', 'Add a Strict-Transport-Security header at the proxy.'],
+  'MCP-A06': ['10 minutes', 'Remove offline_access from the advertised scopes.'],
+  'MCP-P02': ['5 minutes', 'Set the server name and version in its initialize response.'],
+  'MCP-O01': ['10 minutes', 'Publish /.well-known/security.txt with a contact address.'],
+  'MCP-R04': ['15 minutes', 'Add a SECURITY.md that says how to report a vulnerability.'],
+  'MCP-R05': ['15 minutes', 'Delete the .env file from git, add it to .gitignore and rotate its secrets.'],
+  'MCP-L09': ['20 minutes', 'Set additionalProperties: false on each tool input schema.'],
+};
+
+export function quickWins(a, n = 3) {
+  return a.findings.filter((f) => QUICK_WINS[f.id]).slice(0, n).map((f) => ({ ref: f.ref, id: f.id, problem: f.problem, priority: f.priority, effort: QUICK_WINS[f.id][0], step: QUICK_WINS[f.id][1] }));
 }
 
 function summaryText(a) {
@@ -124,7 +151,35 @@ export function renderAssessmentHtml(a) {
     title: `[${PRIORITY_INFO[f.priority].label}] ${f.ref} ${f.problem}`,
     body: [`**Priority:** ${PRIORITY_INFO[f.priority].label}${f.due ? ` · fix by ${f.due}` : ` · ${f.deadline}`}`, '', `**What we found:** ${tidy(f.message)}`, ...f.details.slice(0, 20).map((d) => `- \`${d}\``), '', `**Why it matters:** ${f.impact}`, '', `**How to fix:** ${f.fix}`, '', `Check ${f.id} · ${m.assessmentId} (${m.assessor.firm || 'assessment'}, ${m.date})`].join('\n'),
   }]));
-  const json = JSON.stringify({ id: m.assessmentId, refs: fix.map((f) => f.ref), tickets }).replace(/</g, '\\u003c');
+  const wins = quickWins(a);
+  const due = (f) => (f.due ? `fix by ${longDate(f.due)}` : lower1(f.deadline));
+  const execText = [
+    `${title}`,
+    `${firm} · ${longDate(m.date)} · ${m.assessmentId}`,
+    '',
+    `Overall risk: ${PRIORITY_INFO[a.overall]?.label || 'None'}`,
+    headline,
+    '',
+    `Confirmed issues: ${fix.length}${fix.length ? ` (${PRIORITIES.filter((p) => a.counts[p]).map((p) => `${a.counts[p]} ${PRIORITY_INFO[p].label.toLowerCase()}`).join(', ')})` : ''}`,
+    ...(fix.length ? ['', 'Top actions:', ...fix.slice(0, 3).map((f, i) => `${i + 1}. [${PRIORITY_INFO[f.priority].label}] ${f.problem}: ${f.fix} (${due(f)})`)] : []),
+    ...(wins.length ? ['', 'Quick wins:', ...wins.map((w) => `- ${w.problem}: ${w.step} (about ${w.effort})`)] : []),
+  ].join('\n');
+  const json = JSON.stringify({ id: m.assessmentId, refs: fix.map((f) => f.ref), tickets, exec: execText }).replace(/</g, '\\u003c');
+  const brand = m.assessor.accentColor || null;
+  const logo = m.assessor.logo ? `<img class="logo" src="${esc(m.assessor.logo)}" alt="${esc(firm)} logo">` : '';
+  const winsHtml = wins.length ? `<div class="wins" aria-labelledby="h-wins"><h3 id="h-wins">Top ${wins.length === 1 ? 'quick win' : `${wins.length} quick wins`}</h3><p class="sub">Small changes that close a confirmed risk today.</p><ol>${wins.map((w) => `<li><a href="#${esc(w.ref)}" class="mono">${esc(w.ref)}</a> <b>${esc(w.problem)}</b> ${prio(w.priority)}<div>${esc(w.step)} <span class="effort">≈ ${esc(w.effort)}</span></div></li>`).join('')}</ol></div>` : '';
+  const toc = [
+    ['h-exec', '1. Executive summary'],
+    a.comparison ? ['h-changes', 'Changes since last time'] : null,
+    ['h-find', `2. Findings${fix.length ? ` (${fix.length})` : ''}`],
+    ['h-ruled', '3. Ruled out'],
+    a.accepted.length ? ['h-acc', 'Accepted risks'] : null,
+    ['h-plan', '4. Remediation plan'],
+    ['h-how', '5. How we tested'],
+    ['h-std', 'A. Standards and limits'],
+    ['h-int', 'B. Report integrity'],
+  ].filter(Boolean);
+  const tocHtml = `<nav class="toc no-print" aria-label="Contents"><div class="lbl">Contents</div><ol>${toc.map(([id, t]) => `<li><a href="#${id}">${esc(t)}</a></li>`).join('')}</ol></nav>`;
 
   const comparison = a.comparison ? `<section aria-labelledby="h-changes"><h2 id="h-changes">Changes since the last assessment</h2>
 <p>Compared with ${esc(a.comparison.assessmentId || 'the previous assessment')}${a.comparison.date ? ` of ${esc(longDate(a.comparison.date))}` : ''}: <b>${plural(a.comparison.fixed.length, 'issue')} fixed</b>, ${a.comparison.stillOpen.length} still open, ${a.comparison.new.length} new.</p>
@@ -170,14 +225,16 @@ ${a.comparison.fixed.length ? `<div class="lbl">Fixed and confirmed by retest</d
 <style>
 :root{--ink:#15202b;--muted:#566472;--line:#d9dfe5;--bg:#fff;--panel:#f5f7f9;--accent:#1f4e8c;--link:#175cd3;
 --crit:#8a1538;--crit-bg:#fdf0f4;--high:#b42318;--high-bg:#fef3f2;--med:#9a5b00;--med-bg:#fff7e8;--low:#175cd3;--low-bg:#eff5ff;--ok:#1a7f37;--ok-bg:#edfbf1}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#e6ebf0;--muted:#a3b0bd;--line:#33404d;--bg:#11171d;--panel:#18212a;--accent:#8db7f0;--link:#8db7f0;
---crit:#ff8fb1;--crit-bg:#3a1422;--high:#ff9b8f;--high-bg:#3a1714;--med:#f5c26b;--med-bg:#33260f;--low:#9cc2ff;--low-bg:#14243d;--ok:#7ddc95;--ok-bg:#12301c}}
+${brand ? `:root{--accent:${brand};--link:${brand};--brand:${brand}}` : ':root{--brand:var(--accent)}'}
+@media screen and (prefers-color-scheme:dark){:root:not([data-theme=light]){${DARK}}}
+:root[data-theme=dark]{${DARK}}
+@media screen and (prefers-color-scheme:dark){:root:not([data-theme=light]) .logo{background:#fff;padding:6px 8px;border-radius:8px}}:root[data-theme=dark] .logo{background:#fff;padding:6px 8px;border-radius:8px}
 *{box-sizing:border-box}html{scroll-padding-top:70px}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
 a{color:var(--link)}.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:8px;background:var(--bg);padding:6px 10px;z-index:9}
 .bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar .in{max-width:1000px;margin:0 auto;padding:10px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.bar .who{font-weight:700;margin-right:auto}.bar .who span{font-weight:400;color:var(--muted)}
+.bar .who{font-weight:700;margin-right:auto;display:flex;gap:8px;align-items:center}.bar .who span{font-weight:400;color:var(--muted)}
 .btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--bg);cursor:pointer}
 .btn.ghost{background:transparent;color:var(--accent)}.btn:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 main{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
@@ -185,7 +242,11 @@ h1{font-size:30px;line-height:1.2;margin:6px 0}h2{font-size:21px;margin:44px 0 1
 .sub{color:var(--muted);font-size:13px}.small{font-size:12px}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-word}.nowrap{white-space:nowrap}
 .lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 2px}
 .cover{border:1px solid var(--line);border-radius:12px;padding:28px;background:var(--panel)}
-.cover .firm{color:var(--accent);font-weight:700;letter-spacing:.02em}
+.cover{border-top:5px solid var(--brand)}.cover .firm{color:var(--accent);font-weight:700;letter-spacing:.02em}
+.cover .head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.logo{max-height:56px;max-width:200px;object-fit:contain}
+.wins{border:1.5px solid var(--ok);background:var(--ok-bg);border-radius:12px;padding:12px 16px;margin:16px 0}.wins h3{color:var(--ok);font-size:15px}.wins ol{margin:6px 0 0;padding-left:20px}.wins li{margin:6px 0}.effort{font-size:12px;font-weight:700;color:var(--ok);white-space:nowrap}
+.toc{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:18px 0}.toc ol{list-style:none;margin:4px 0 0;padding:0;columns:2;gap:20px}.toc li{margin:3px 0;font-size:14px}.toc a{text-decoration:none;color:var(--ink);display:block;padding:1px 8px;border-left:2px solid transparent}.toc a:hover{color:var(--link)}.toc a.on{border-left-color:var(--accent);color:var(--accent);font-weight:600}
+@media screen and (min-width:1400px){.toc{position:fixed;top:72px;left:calc(50% - 500px - 240px);width:220px;margin:0;border:none;padding:0}.toc ol{columns:1}}
 .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 24px;margin-top:20px}.meta div{font-size:13px;color:var(--muted)}.meta b{display:block;color:var(--ink);font-size:15px}
 .prio{display:inline-flex;gap:5px;align-items:center;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
 .prio.big{font-size:16px;padding:4px 14px}
@@ -219,7 +280,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}th,td{text-align:left;ver
 .watermark{display:none}
 footer{margin-top:48px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
-@media (max-width:720px){.qa,.cols,.steps{grid-template-columns:1fr}.counts{grid-template-columns:repeat(2,1fr)}.good{columns:1}h1{font-size:24px}.kv th{width:auto}.kv tr{display:block;border-top:1px solid var(--line);padding:6px 0}.kv th,.kv td{display:block;border:none;padding:2px 0}.plan{min-width:560px}.bar .who{flex-basis:100%}}
+@media (max-width:720px){.toc ol{columns:1}.cover .head{flex-direction:column-reverse}.qa,.cols,.steps{grid-template-columns:1fr}.counts{grid-template-columns:repeat(2,1fr)}.good{columns:1}h1{font-size:24px}.kv th{width:auto}.kv tr{display:block;border-top:1px solid var(--line);padding:6px 0}.kv th,.kv td{display:block;border:none;padding:2px 0}.plan{min-width:560px}.bar .who{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
   :root{--ink:#000;--muted:#444;--line:#bbb;--bg:#fff;--panel:#f3f3f3}
@@ -233,21 +294,25 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:12px;font-si
   details.tech::details-content{content-visibility:visible;display:block}
   ${draft ? '.watermark{display:block;position:fixed;top:40%;left:0;right:0;text-align:center;font-size:90pt;font-weight:800;color:rgba(180,35,24,.12);transform:rotate(-24deg);z-index:-1}' : '.draft{display:none}'}
 }
-</style></head>
+</style>
+<script>try{const t=localStorage.getItem('mcpready:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
 <body>
 <a class="skip" href="#content">Skip to the report</a>
 <div class="watermark" aria-hidden="true">DRAFT</div>
 <div class="bar"><div class="in">
-  <div class="who">${esc(firm)} <span>· ${esc(m.assessmentId)}</span></div>
+  <div class="who">${esc(firm)} <span class="nowrap">· ${esc(m.assessmentId)}</span></div>
+  <button class="btn ghost" type="button" id="copy-exec" title="Overall risk, top actions and deadlines, as plain text for an email or Slack">Copy executive summary</button>
   <button class="btn ghost" type="button" id="export">Export progress</button>
   <label class="btn ghost" for="import" style="margin:0">Import progress</label><input id="import" type="file" accept="application/json" hidden>
+  <button class="btn ghost" type="button" id="theme" aria-label="Switch between light and dark">◐</button>
   <button class="btn" type="button" id="print">Print or save PDF</button>
 </div></div>
 <main id="content">
 ${issueList}
 <section class="cover" aria-label="Report cover">
-  <div class="firm">${esc(firm)}</div>
-  <div class="sub">AI &amp; MCP security assessment</div>
+  <div class="head"><div><div class="firm">${esc(firm)}</div>
+  <div class="sub">AI &amp; MCP security assessment</div></div>${logo}</div>
   <h1>Security Assessment Report</h1>
   <div>Prepared for <b>${esc(client)}</b> · ${esc(m.target)}</div>
   <div class="meta">
@@ -258,6 +323,7 @@ ${issueList}
   </div>
   <p class="sub" style="margin-top:18px">${esc(m.classification)}: prepared for ${esc(client)} only.${m.assessor.email || m.assessor.website ? ` Questions: ${esc([m.assessor.email, m.assessor.website].filter(Boolean).join(' · '))}` : ''}</p>
 </section>
+${tocHtml}
 
 <section class="page" aria-labelledby="h-exec"><h2 id="h-exec">1. Executive summary</h2>
 <p class="headline">${prio(a.overall)} ${esc(headline)}</p>
@@ -266,6 +332,7 @@ ${issueList}
   <div><h3>How serious it is</h3><p>${esc(s.bad)}</p></div>
   <div><h3>What to do first</h3><ol>${s.first.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
 </div>
+${winsHtml}
 <div class="counts" role="list">${PRIORITIES.map((p) => `<div class="count" role="listitem"><div class="n">${a.counts[p]}</div>${prio(p)}<div class="sub">${esc(PRIORITY_INFO[p].deadline)}</div></div>`).join('')}</div>
 ${fix.length ? `<div class="progress no-print" aria-live="polite"><div class="lbl">Remediation progress (tracked in this browser)</div><div class="meter"><i id="meter"></i></div><div class="sub" id="progress-text">0 of ${fix.length} fixed</div></div>` : ''}
 <p>We tested ${plural(m.testsRun, 'security check')} and a person reviewed all ${plural(m.flagsReviewed, 'flag')} the scanner raised: ${plural(fix.length, 'real risk')} confirmed, ${plural(a.ruledOut.filter((r) => !r.partial).length, 'false alarm')} ruled out${a.ruledOut.some((r) => r.partial) ? ` (plus ${plural(a.ruledOut.filter((r) => r.partial).reduce((n, r) => n + r.items.reduce((k, i) => k + i.lines.length, 0), 0), 'flagged item')} within confirmed findings)` : ''}${a.accepted.length ? `, ${plural(a.accepted.length, 'risk')} accepted` : ''}.</p>
@@ -427,6 +494,19 @@ ${owasp}
   window.addEventListener('beforeprint', () => { opened = [...document.querySelectorAll('details:not([open])')]; opened.forEach((d) => { d.open = true; }); cards.forEach((c) => { c.dataset.wasHidden = c.hidden; c.hidden = false; }); });
   window.addEventListener('afterprint', () => { opened.forEach((d) => { d.open = false; }); cards.forEach((c) => { c.hidden = c.dataset.wasHidden === 'true'; }); });
   document.getElementById('print').addEventListener('click', () => window.print());
+  document.getElementById('copy-exec').addEventListener('click', async () => toast(await copy(D.exec) ? 'Executive summary copied' : 'Copy failed: select the text manually'));
+  const root = document.documentElement;
+  document.getElementById('theme').addEventListener('click', () => {
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem('mcpready:theme', root.dataset.theme); } catch (e) {}
+  });
+  const links = [...document.querySelectorAll('.toc a')];
+  if (links.length) links[0].classList.add('on');
+  if (links.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) links.forEach((l) => l.classList.toggle('on', l.hash === '#' + e.target.id)); }, { rootMargin: '-80px 0px -70% 0px' });
+    links.forEach((l) => { const h = document.getElementById(l.hash.slice(1)); if (h) io.observe(h); });
+  }
   paint(); filter();
 })();
 </script>

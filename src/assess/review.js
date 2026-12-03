@@ -74,7 +74,7 @@ export function starterReview(scan) {
     $schema: 'mcpready-review/1',
     _help: 'For each finding set verdict to confirmed, false_positive or accepted. A reason is required for false_positive, accepted, and any priority different from the one suggested. To rule out single items, add "items": [{"match": "text from _flagged", "verdict": "false_positive", "reason": "..."}]. Fields starting with _ are ignored.',
     client: { name: '', system: scan.meta.kind === 'local' ? 'AI tools on this computer' : scan.meta.target },
-    assessor: { firm: '', analyst: '', email: '', website: '' },
+    assessor: { firm: '', analyst: '', email: '', website: '', logo: '', accentColor: '' },
     classification: 'Confidential',
     findings,
   };
@@ -88,6 +88,28 @@ function lintBranding(review, issues) {
   for (const [k, v] of Object.entries(fields)) {
     if (typeof v === 'string' && PLACEHOLDER.test(v)) err(`${k} still holds template text ("${v}").`);
   }
+}
+
+const LOGO_URI = /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+export const LOGO_MAX_BYTES = 512 * 1024;
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+// Letterhead: a logo (already inlined as a data: URI by the CLI) and an accent
+// colour. Anything that fails validation is dropped with a warning, never rendered.
+function brandOf(assessor = {}, warn) {
+  const out = {};
+  const logo = typeof assessor.logo === 'string' ? assessor.logo.replace(/\s+/g, '') : '';
+  if (logo) {
+    if (!LOGO_URI.test(logo)) warn('assessor.logo must be a PNG, JPEG, GIF, WebP or SVG file path, or a base64 data:image URI; the logo was left out.');
+    else if (logo.length > LOGO_MAX_BYTES * 1.4) warn(`assessor.logo is larger than ${LOGO_MAX_BYTES / 1024} KB; the logo was left out.`);
+    else out.logo = logo;
+  }
+  const color = typeof assessor.accentColor === 'string' ? assessor.accentColor.trim() : '';
+  if (color) {
+    if (!HEX_COLOR.test(color)) warn(`assessor.accentColor "${color}" is not a #rrggbb colour; the default colour was used.`);
+    else out.accentColor = color.toLowerCase();
+  }
+  return out;
 }
 
 export function assess(scan, review, { previous = null } = {}) {
@@ -244,7 +266,7 @@ export function assess(scan, review, { previous = null } = {}) {
     kind: scan.meta.kind === 'local' ? 'local' : 'server',
     target: scan.meta.kind === 'local' ? (review.client?.system || 'AI tools on this computer') : scan.meta.target,
     client: { name: review.client?.name || '', system: review.client?.system || '', contact: review.client?.contact || '' },
-    assessor: { firm: review.assessor?.firm || '', analyst: review.assessor?.analyst || '', email: review.assessor?.email || '', website: review.assessor?.website || '' },
+    assessor: { firm: review.assessor?.firm || '', analyst: review.assessor?.analyst || '', email: review.assessor?.email || '', website: review.assessor?.website || '', ...brandOf(review.assessor, warn) },
     classification: review.classification || 'Confidential',
     summary: review.summary || null,
     scan: {

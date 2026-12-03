@@ -242,6 +242,8 @@ Checks a profile switches off are listed in the report as *not applicable*, with
 
 Add `--prepared-for` and `--assessor` to name the client and the person or firm who ran it. Print to PDF from any browser.
 
+The page opens with a score ring and a strip of categories, then the findings. You can filter them by type or severity, and each one folds away its evidence and `curl` commands. Hidden text found in a tool, prompt or skill is pulled out and shown in a red callout. `mcpready local` reports show each AI tool as a card listing its servers. The report follows the system's light or dark setting, has a light/dark switch, and works on a phone. It contains no JavaScript, because it displays text that came from the server being tested.
+
 Keep the JSON alongside it (`--report json:report.json`). Anyone can check that the JSON was not edited after the scan:
 
 ```bash
@@ -289,9 +291,11 @@ Pass `--draft` to render anyway; drafts carry a DRAFT watermark and list what is
 
 **What the client gets.** One HTML file with no external assets, built for three readers:
 
-- **Page 1, for decision-makers:** overall risk, then three answers: what could hurt you, how serious it is, what to do first. Counts by priority, and what is working well.
+- **Page 1, for decision-makers:** overall risk, then three answers: what could hurt you, how serious it is, what to do first. The top 3 **quick wins** (confirmed issues that usually take minutes to fix, with a time estimate), counts by priority, and what is working well. **Copy executive summary** puts the overall risk, top actions with deadlines and quick wins on the clipboard as plain text for an email or Slack.
 - **Findings, for whoever gets things fixed:** most urgent first, each with what we found, why it matters, how to fix it and a fix-by date. Technical evidence for engineers is folded underneath.
 - **Live tracking on screen:** set each finding's status and owner, filter by priority or "not fixed yet", search, copy a finding as a ticket (Markdown for Jira or GitHub), and export progress as JSON for the retest. Progress stays in the viewer's browser; nothing is sent anywhere.
+- **Your letterhead:** set `assessor.logo` to an image file next to the review (PNG, JPEG, GIF, WebP or SVG, under 512 KB) and `assessor.accentColor` to a `#rrggbb` colour. The logo is embedded, so the report stays a single file. A logo or colour that cannot be used is left out with a warning.
+- **Easy to navigate:** a contents list (a sticky side rail on wide screens) and a light/dark switch that the browser remembers.
 - **Print or Save as PDF** gives a clean paper report: cover, executive summary, findings with evidence, remediation plan, method, standards coverage, what was not tested, and an integrity appendix.
 
 For a retest, pass the earlier assessment: `--previous assessment-old.json` marks each finding new or still open and lists what was fixed.

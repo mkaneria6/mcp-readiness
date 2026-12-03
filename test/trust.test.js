@@ -129,6 +129,7 @@ test('CLI: assessments can be signed, drafts cannot', () => {
   assert.equal(s.status, 0, s.stderr);
   const scan = JSON.parse(readFileSync(scanFile, 'utf8'));
   example.findings['MCP-C03'].expires = new Date(Date.parse(scan.meta.finishedAt) + 90 * 86400000).toISOString().slice(0, 10);
+  example.assessor.logo = join(root, 'examples', 'harbor-light-logo.svg');
   const reviewFile = join(dir, 'review.json');
   writeFileSync(reviewFile, JSON.stringify(example));
   const a = join(dir, 'assessment.json');

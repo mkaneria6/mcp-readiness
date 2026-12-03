@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 import { assess, starterReview, verifyAssessment, errorsIn, defaultPriority } from '../src/assess/review.js';
-import { renderAssessmentHtml } from '../src/report/assessment-html.js';
+import { renderAssessmentHtml, quickWins } from '../src/report/assessment-html.js';
+import { inlineLogo } from '../src/assess/cli-assess.js';
 import { IMPACT } from '../src/assess/impact.js';
 import { CHECKS } from '../src/checks/registry.js';
 
@@ -26,6 +27,8 @@ before(() => {
   assert.equal(r.status, 0, r.stderr);
   scan = JSON.parse(readFileSync(scanFile, 'utf8'));
   // Keep the example's accepted risk in date whenever the tests run.
+  // The example names its logo by file path; the CLI inlines it the same way.
+  example.assessor.logo = inlineLogo(example, join(root, 'examples', 'review.example.json')).assessor.logo;
   example.findings['MCP-C03'].expires = new Date(Date.parse(scan.meta.finishedAt) + 90 * 86400000).toISOString().slice(0, 10);
 });
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -173,11 +176,48 @@ test('HTML report: plain language, escaped input, draft watermark', () => {
   hostile.client.name = 'Evil <img src=x onerror=alert(1)></script>';
   const h2 = renderAssessmentHtml(assess(scan, hostile));
   assert.doesNotMatch(h2, /<img src=x/);
-  assert.equal((h2.match(/<\/script>/g) || []).length, 2, 'only the two real script tags close');
+  assert.equal((h2.match(/<\/script>/g) || []).length, 3, 'only the three real script tags close');
 
   const draft = renderAssessmentHtml(assess(scan, starterReview(scan)));
   assert.match(draft, /<title>DRAFT ·/);
   assert.match(draft, /Not yet reviewed by an analyst/);
+});
+
+test('letterhead: logo and accent colour are validated; quick wins and the executive summary are built', () => {
+  const a = assess(scan, example);
+  assert.match(a.meta.assessor.logo, /^data:image\/svg\+xml;base64,/);
+  assert.equal(a.meta.assessor.accentColor, '#0e6e6e');
+  assert.equal(errorsIn(a).length, 0);
+  const html = renderAssessmentHtml(a);
+  assert.match(html, /<img class="logo" src="data:image\/svg\+xml;base64,[^"]+" alt="Harbor Light Security logo">/);
+  assert.match(html, /:root\{--accent:#0e6e6e;--link:#0e6e6e;--brand:#0e6e6e\}/);
+  assert.match(html, /id="copy-exec"/);
+  assert.match(html, /<nav class="toc no-print" aria-label="Contents">/);
+  assert.match(html, /Top 3 quick wins/);
+  const wins = quickWins(a);
+  assert.equal(wins.length, 3);
+  assert.ok(wins.every((w) => a.findings.some((f) => f.ref === w.ref)), 'quick wins are confirmed findings only');
+  const data = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]);
+  assert.match(data.exec, /^Northwind Robotics · MCP Security Assessment\n/);
+  assert.match(data.exec, /Overall risk: Critical/);
+  assert.match(data.exec, /Top actions:\n1\. \[Critical\]/);
+
+  const bad = clone(example);
+  bad.assessor.logo = 'javascript:alert(1)';
+  bad.assessor.accentColor = 'red;}body{display:none';
+  const b = assess(scan, bad);
+  assert.equal(b.meta.assessor.logo, undefined);
+  assert.equal(b.meta.assessor.accentColor, undefined);
+  const warned = b.issues.filter((i) => i.level === 'warning').map((i) => i.message).join('\n');
+  assert.match(warned, /assessor\.logo must be/);
+  assert.match(warned, /assessor\.accentColor "red;/);
+  const bh = renderAssessmentHtml(b);
+  assert.doesNotMatch(bh, /javascript:|--accent:red|src="javascript/);
+  assert.match(bh, /:root{--brand:var\(--accent\)}/);
+  assert.doesNotMatch(bh, /<img class="logo"/);
+
+  assert.throws(() => inlineLogo({ assessor: { logo: 'missing.png' } }, join(dir, 'r.json')), /no such file/);
+  assert.throws(() => inlineLogo({ assessor: { logo: 'logo.bmp' } }, join(dir, 'r.json')), /use a \.png/);
 });
 
 test('CLI: init-review, assess refuses incomplete reviews, verify accepts assessments', () => {

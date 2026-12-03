@@ -10,7 +10,9 @@
     "firm": "Harbor Light Security",
     "analyst": "Lead analyst",
     "email": "assessments@harborlight.test",
-    "website": "harborlight.test"
+    "website": "harborlight.test",
+    "logo": "harbor-light-logo.svg",
+    "accentColor": "#0e6e6e"
   },
   "classification": "Confidential",
   "findings": {
