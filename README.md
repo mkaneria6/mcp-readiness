@@ -343,7 +343,7 @@ mcpready merge reports/ --approved approved.json --format html --output fleet-re
 npm run demo:fleet -- --format html --output fleet-report.html   # try it on eight fake laptops
 ```
 
-The fleet report (sample: [`examples/fleet-report.html`](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/fleet-report.html)) shows:
+The fleet report (sample: [`examples/fleet-report.html`](https://mkaneria6.github.io/mcp-readiness/examples/fleet-report.html)) shows:
 
 - **How exposed the company is**: machines with serious problems, MCP servers in use and on how many machines, and an ordered "what to do first" list.
 - **Shadow MCP**: every server not on your approved list. `approved.json` is a JSON list such as `["npm:@modelcontextprotocol/*", "url:https://mcp.linear.app/*"]`; patterns match the server's package (`npm:`, `pypi:`, `docker:`), URL (`url:`) or name.
