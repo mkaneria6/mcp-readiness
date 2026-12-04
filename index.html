@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mcpready: security checks for MCP servers and the AI tools that use them</title>
+<meta name="description" content="Local-first security checks for MCP servers and AI tools. 53 checks against the MCP spec, NSA guidance and the OWASP MCP Top 10. No telemetry, zero dependencies.">
+<meta property="og:title" content="mcpready: security checks for MCP servers">
+<meta property="og:description" content="Will your MCP server pass an enterprise security review? Is your own AI setup leaking secrets? Find out in 30 seconds.">
+<meta property="og:image" content="https://mkaneria6.github.io/mcp-readiness/docs/images/social-preview.png">
+<meta property="og:url" content="https://mkaneria6.github.io/mcp-readiness/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--ink:#17202a;--muted:#5d6b78;--line:#dde3e9;--soft:#f5f7f9;--acc:#6941c6;--acc-bg:#f4f1fe;--code:#0f1720}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+a{color:var(--acc)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;justify-content:space-between;height:60px}
+nav .brand{font-weight:700;font-size:18px;color:var(--ink);text-decoration:none}
+nav .links a{margin-left:20px;color:var(--muted);text-decoration:none;font-size:15px}
+nav .links a:hover{color:var(--ink)}
+.hero{padding:64px 24px 40px}
+.hero h1{font-size:40px;line-height:1.15;margin:0 0 16px;max-width:800px}
+.hero p.lead{font-size:19px;color:var(--muted);max-width:720px;margin:0 0 28px}
+.cmd{display:flex;align-items:center;gap:12px;background:var(--code);color:#e6edf3;border-radius:8px;padding:12px 12px 12px 16px;margin:0 0 10px;max-width:720px;font:15px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap}
+.cmd .note{color:#8b98a5;font-size:13px;white-space:nowrap}
+.cmd button{background:#2b3540;color:#e6edf3;border:0;border-radius:6px;padding:6px 12px;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
+.cmd button:hover{background:#3a4652}
+.install{color:var(--muted);font-size:14px;margin:6px 0 0}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0;padding:0;list-style:none}
+.facts li{background:var(--acc-bg);color:var(--acc);border-radius:999px;padding:5px 14px;font-size:14px;font-weight:600}
+section{padding:40px 0}
+section h2{font-size:26px;margin:0 0 8px}
+section p.sub{color:var(--muted);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+.card{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:box-shadow .15s,border-color .15s}
+.card:hover{border-color:#c4ccd4;box-shadow:0 6px 20px rgba(23,32,42,.08)}
+.card .shot{height:260px;overflow:hidden;background:var(--soft);border-bottom:1px solid var(--line)}
+.card .shot img{width:100%;display:block}
+.card .body{padding:16px 18px 18px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.card .open{margin-top:10px;font-size:14px;font-weight:600;color:var(--acc)}
+.jobs{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.job{border:1px solid var(--line);border-radius:10px;padding:18px}
+.job code{font:600 15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--acc)}
+.job p{margin:6px 0 0;color:var(--muted);font-size:15px}
+pre{background:var(--code);color:#e6edf3;border-radius:8px;padding:16px;overflow-x:auto;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.btn{display:inline-block;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--ink)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
+@media (max-width:760px){.grid,.jobs{grid-template-columns:1fr}.hero h1{font-size:30px}nav .links a{margin-left:12px}.cmd .note{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav>
+  <a class="brand" href="./">mcpready</a>
+  <div class="links">
+    <a href="https://github.com/mkaneria6/mcp-readiness">GitHub</a>
+    <a href="https://www.npmjs.com/package/@mkaneria6/mcp-readiness">npm</a>
+    <a href="https://github.com/marketplace/actions/mcp-readiness-scan">Marketplace</a>
+  </div>
+</nav></div></header>
+
+<main>
+<div class="wrap hero">
+  <h1>Will your MCP server pass an enterprise security review?</h1>
+  <p class="lead">mcpready checks MCP servers and the AI tools on your computer against the MCP specification, the NSA's MCP security guidance and the OWASP MCP Top 10. Every finding cites the rule it tests and comes with a <code>curl</code> command to reproduce it.</p>
+  <div class="cmd"><code>npx @mkaneria6/mcp-readiness local</code><span class="note">the AI tools on this computer</span><button type="button" data-copy="npx @mkaneria6/mcp-readiness local">Copy</button></div>
+  <div class="cmd"><code>npx @mkaneria6/mcp-readiness scan https://your-server.example.com/mcp</code><span class="note">a server you build</span><button type="button" data-copy="npx @mkaneria6/mcp-readiness scan https://your-server.example.com/mcp">Copy</button></div>
+  <p class="install">Needs Node.js 22 or newer. Or install once: <code>npm install -g @mkaneria6/mcp-readiness</code>, then run <code>mcpready</code>.</p>
+  <ul class="facts">
+    <li>53 checks</li><li>No telemetry</li><li>No account or API key</li><li>Zero dependencies</li><li>Apache-2.0</li>
+  </ul>
+</div>
+
+<section><div class="wrap">
+  <h2>See the reports</h2>
+  <p class="sub">Live examples, built from demo servers and a fake laptop. Nothing in them is real.</p>
+  <div class="grid">
+    <a class="card" href="examples/scan-report.html">
+      <div class="shot"><img src="docs/images/scan-report.png" alt="MCP server scan report" loading="lazy"></div>
+      <div class="body"><h3>Server scan report</h3><p>Grade, policy decision, what to fix first, and evidence with <code>curl</code> steps for each finding.</p><div class="open">Open report →</div></div>
+    </a>
+    <a class="card" href="examples/workstation-report.html">
+      <div class="shot"><img src="docs/images/workstation-report.png" alt="Workstation report of AI tools" loading="lazy"></div>
+      <div class="body"><h3>Workstation report</h3><p>Every AI tool, MCP server, skill and rule file on a laptop, with leaked secrets and hidden instructions flagged.</p><div class="open">Open report →</div></div>
+    </a>
+    <a class="card" href="examples/assessment-report.html">
+      <div class="shot"><img src="docs/images/assessment-report.png" alt="Client assessment report" loading="lazy"></div>
+      <div class="body"><h3>Client assessment</h3><p>The plain-language report a client receives, with your logo, quick wins and a fix-by date for every finding.</p><div class="open">Open report →</div></div>
+    </a>
+    <a class="card" href="examples/fleet-report.html">
+      <div class="shot"><img src="docs/images/fleet-report.png" alt="Company-wide fleet audit" loading="lazy"></div>
+      <div class="body"><h3>Fleet audit</h3><p>One view across every laptop: shadow MCP servers, vulnerable packages and secrets copied between machines.</p><div class="open">Open report →</div></div>
+    </a>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Four jobs</h2>
+  <p class="sub">One command line tool, no service behind it. Findings are worked out on your machine.</p>
+  <div class="jobs">
+    <div class="job"><code>mcpready scan</code><p>Checks an MCP server you build: OAuth and tokens, transport, tool poisoning, hidden characters, prompts and resources, protocol behaviour and its source repo.</p></div>
+    <div class="job"><code>mcpready local</code><p>Checks every MCP server, secret, skill and AI rule file used by Claude Code, Cursor, Codex, Gemini CLI, VS Code and more.</p></div>
+    <div class="job"><code>mcpready assess</code><p>Turns a scan plus an analyst's verdicts into a branded, plain-language client security report.</p></div>
+    <div class="job"><code>mcpready merge</code><p>Combines one <code>local</code> report per laptop into a company-wide view of shadow MCP, vulnerable packages and copied secrets.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>In CI</h2>
+  <p class="sub">The GitHub Action is listed on the Marketplace as <a href="https://github.com/marketplace/actions/mcp-readiness-scan">MCP Readiness Scan</a>. Findings appear in GitHub code scanning and the job summary.</p>
+<pre>- uses: mkaneria6/mcp-readiness@v0
+  with:
+    url: http://127.0.0.1:3000/mcp
+    fail-on: high</pre>
+  <div class="ctas">
+    <a class="btn primary" href="https://github.com/mkaneria6/mcp-readiness#readme">Read the docs</a>
+    <a class="btn" href="https://github.com/marketplace/actions/mcp-readiness-scan">GitHub Marketplace</a>
+    <a class="btn" href="https://www.npmjs.com/package/@mkaneria6/mcp-readiness">npm package</a>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Commercial reviews</h2>
+  <p class="sub">Need a signed MCP server security review for enterprise procurement, a company-wide shadow MCP audit, or custom policy integration?</p>
+  <a class="btn" href="https://github.com/mkaneria6/mcp-readiness/issues/new?title=Commercial%20review%20enquiry">Get in touch</a>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  mcpready is open source under Apache-2.0. ·
+  <a href="https://github.com/mkaneria6/mcp-readiness">Source</a> ·
+  <a href="https://github.com/mkaneria6/mcp-readiness/security/advisories/new">Report a vulnerability</a>
+</div></footer>
+
+<script>
+document.querySelectorAll('button[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(b.dataset.copy).then(function () {
+      b.textContent = 'Copied';
+      setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    });
+  });
+});
+</script>
+</body>
+</html>

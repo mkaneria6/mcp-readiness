@@ -1,8 +1,11 @@
 # mcpready
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
-[![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](package.json)
+[![npm](https://img.shields.io/npm/v/@mkaneria6/mcp-readiness.svg)](https://www.npmjs.com/package/@mkaneria6/mcp-readiness)
+[![CI](https://github.com/mkaneria6/mcp-readiness/actions/workflows/test.yml/badge.svg)](https://github.com/mkaneria6/mcp-readiness/actions/workflows/test.yml)
+[![GitHub Marketplace](https://img.shields.io/badge/marketplace-mcp--readiness--scan-blue?logo=github)](https://github.com/marketplace/actions/mcp-readiness-scan)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/mkaneria6/mcp-readiness/blob/main/LICENSE)
+[![Node.js >= 22](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://github.com/mkaneria6/mcp-readiness/blob/main/package.json)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](https://github.com/mkaneria6/mcp-readiness/blob/main/package.json)
 
 **Will your MCP server pass an enterprise security review? Is your own AI setup leaking secrets? Find out in 30 seconds.**
 
@@ -40,9 +43,9 @@ Live examples, built from the demo servers and a fake laptop. Open them in your 
 
 | | |
 | --- | --- |
-| [![MCP server scan report](docs/images/scan-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/scan-report.html) | [![AI tools on a workstation](docs/images/workstation-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/workstation-report.html) |
+| [![MCP server scan report](https://mkaneria6.github.io/mcp-readiness/docs/images/scan-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/scan-report.html) | [![AI tools on a workstation](https://mkaneria6.github.io/mcp-readiness/docs/images/workstation-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/workstation-report.html) |
 | **[Server scan report](https://mkaneria6.github.io/mcp-readiness/examples/scan-report.html)**: grade, policy decision, what to fix first, evidence and `curl` steps for each finding. | **[Workstation report](https://mkaneria6.github.io/mcp-readiness/examples/workstation-report.html)**: every AI tool, MCP server, skill and rule file on a laptop, with leaked secrets and hidden instructions flagged. |
-| [![Client assessment report](docs/images/assessment-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/assessment-report.html) | [![Company-wide fleet audit](docs/images/fleet-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/fleet-report.html) |
+| [![Client assessment report](https://mkaneria6.github.io/mcp-readiness/docs/images/assessment-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/assessment-report.html) | [![Company-wide fleet audit](https://mkaneria6.github.io/mcp-readiness/docs/images/fleet-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/fleet-report.html) |
 | **[Client assessment](https://mkaneria6.github.io/mcp-readiness/examples/assessment-report.html)**: the plain-language report a client receives, with your logo, quick wins and a fix-by date for every finding. | **[Fleet audit](https://mkaneria6.github.io/mcp-readiness/examples/fleet-report.html)**: one view across every laptop: shadow MCP servers, vulnerable packages and secrets copied between machines. |
 
 ## Check the AI tools on your own computer
@@ -99,7 +102,7 @@ A real excerpt from scanning the deliberately broken demo server in this repo:
   Readiness grade F  (22/100)
 ```
 
-The full reports are in [`examples/report-insecure-server.md`](examples/report-insecure-server.md) and [`examples/report-good-server.md`](examples/report-good-server.md).
+The full reports are in [`examples/report-insecure-server.md`](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/report-insecure-server.md) and [`examples/report-good-server.md`](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/report-good-server.md).
 
 ## Quick start
 
@@ -134,7 +137,7 @@ Or generate sample HTML reports in one step (writes to `mcpready-demo/`):
 npm run demo:report
 ```
 
-Sample outputs in this repo: Markdown reports for the [insecure](examples/report-insecure-server.md) and [well-built](examples/report-good-server.md) demo servers, and the HTML reports shown [above](#see-the-reports).
+Sample outputs in this repo: Markdown reports for the [insecure](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/report-insecure-server.md) and [well-built](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/report-good-server.md) demo servers, and the HTML reports shown [above](#see-the-reports).
 
 ## Checks
 
@@ -292,7 +295,7 @@ mcpready init-review scan.json review.json
 mcpready assess scan.json --review review.json --output report.html --report json:assessment.json
 ```
 
-For every flagged check the analyst records one verdict (see [examples/review.example.json](examples/review.example.json)):
+For every flagged check the analyst records one verdict (see [examples/review.example.json](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/review.example.json)):
 
 | Verdict | Needs | Appears in the report as |
 | --- | --- | --- |
@@ -340,7 +343,7 @@ mcpready merge reports/ --approved approved.json --format html --output fleet-re
 npm run demo:fleet -- --format html --output fleet-report.html   # try it on eight fake laptops
 ```
 
-The fleet report (sample: [`examples/fleet-report.html`](examples/fleet-report.html)) shows:
+The fleet report (sample: [`examples/fleet-report.html`](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/fleet-report.html)) shows:
 
 - **How exposed the company is**: machines with serious problems, MCP servers in use and on how many machines, and an ordered "what to do first" list.
 - **Shadow MCP**: every server not on your approved list. `approved.json` is a JSON list such as `["npm:@modelcontextprotocol/*", "url:https://mcp.linear.app/*"]`; patterns match the server's package (`npm:`, `pypi:`, `docker:`), URL (`url:`) or name.
@@ -396,7 +399,7 @@ mcpready scan https://mcp.example.com/mcp --policy mcpready.policy.json
 - An accepted risk is still shown, marked as accepted, with its owner and expiry. It does not improve the grade.
 - When an acceptance expires it stops applying, and the report says so.
 - An acceptance can name a `match` string to cover only one finding of a check (for example one tool).
-- See [`examples/mcpready.policy.json`](examples/mcpready.policy.json).
+- See [`examples/mcpready.policy.json`](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/mcpready.policy.json).
 
 ## Track changes between reviews
 
@@ -419,6 +422,8 @@ Each check is mapped to the [OWASP MCP Top 10](https://owasp.org/www-project-mcp
 
 ## In CI (GitHub Actions)
 
+The Action is listed on the GitHub Marketplace as [MCP Readiness Scan](https://github.com/marketplace/actions/mcp-readiness-scan).
+
 ```yaml
 permissions:
   contents: read
@@ -439,7 +444,7 @@ steps:
       html-report: mcp-readiness.html  # optional: attach the evidence report as an artifact
 ```
 
-Findings appear in the **Security → Code scanning** tab and in the job summary. A complete workflow is in [`examples/github-workflow.yml`](examples/github-workflow.yml).
+Findings appear in the **Security → Code scanning** tab and in the job summary. A complete workflow is in [`examples/github-workflow.yml`](https://github.com/mkaneria6/mcp-readiness/blob/main/examples/github-workflow.yml).
 
 ## Options
 
@@ -501,8 +506,8 @@ npm run demo:fleet   # sample company-wide fleet audit from eight fake laptops
 
 ## Commercial reviews & enterprise support
 
-The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, open a discussion or reach out via [GitHub](https://github.com/mkaneria6/mcp-readiness/issues).
+The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, get in touch through the [GitHub repository](https://github.com/mkaneria6/mcp-readiness/issues/new?title=Commercial%20review%20enquiry).
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/mkaneria6/mcp-readiness/blob/main/LICENSE).
