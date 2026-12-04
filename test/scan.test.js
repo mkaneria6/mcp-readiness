@@ -305,18 +305,24 @@ test('emoji ZWJs in tool descriptions pass MCP-L05; MCP-S reproduce, host isolat
 test('repo scan: dev database URLs to localhost or compose services are not secrets; real hosts are', () => {
   const dir = mkdtempSync(join(tmp, 'devurl-'));
   const fakePw = ['s3cr', 'etPa', 'ss99'].join('');
+  const k8sPw = ['K9xP', '2mQ7', 'vR4n', 'L8wZ'].join('');
   writeFileSync(join(dir, 'docker-compose.yml'), [
     'DATABASE_URL: postgres://postgres:postgres@localhost:5432/app',
     'REDIS_URL: redis://user:devpass@127.0.0.1:6379',
     'CACHE: mysql://root:rootpw@db:3306/app',
     `PROD: postgres://admin:${fakePw}@prod-db.internal.net:5432/app`,
+    `K8S: postgres://admin:${k8sPw}@prod-db:5432/billing`,
+    'COMPOSE: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/app',
+    'DEFAULTED: postgres://app:${DATABASE_PASSWORD:-changeit}@postgres:5432/app',
+    'REMOTE_REF: postgres://admin:${DB_PASSWORD}@prod-db.company.net:5432/app',
   ].join('\n'));
   const ctx = { results: new Results() };
   checkRepo(ctx, dir);
   const r01 = ctx.results.items.find((r) => r.id === 'MCP-R01');
   assert.equal(r01.status, 'fail');
-  assert.equal(r01.details.length, 1, r01.details.join('\n'));
+  assert.equal(r01.details.length, 2, r01.details.join('\n'));
   assert.match(r01.details[0], /docker-compose\.yml:4 database URL with password/);
+  assert.match(r01.details[1], /docker-compose\.yml:5 database URL with password/);
 });
 
 test('helpers', () => {

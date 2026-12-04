@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { SIGNATURES, maskMatch } from '../local/secrets.js';
+import { SIGNATURES, maskMatch, entropy, INTERPOLATED } from '../local/secrets.js';
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'vendor', '.venv', 'venv', '__pycache__', '.next', 'coverage', 'target', '.turbo', '.cache']);
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -42,10 +42,16 @@ function readText(path) {
 
 // A URL with a password pointing at this machine or a docker-compose service
 // (`postgres://postgres:postgres@localhost/app`, `…@db:5432/app`) is local dev
-// setup, not a leaked credential. Real hosts are still reported.
+// setup, not a leaked credential. Real hosts — and high-entropy secrets even on
+// short internal/Kubernetes service names — are still reported.
 export function isLocalDevUrl(line, m) {
   const host = line.slice(m.index + m[0].length).match(/^(\[[^\]]*\]|[^:/?#\s'"`,;)]+)/)?.[1]?.toLowerCase() || '';
-  return /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|host\.docker\.internal)$/.test(host) || /^[a-z0-9_-]+$/.test(host);
+  if (/^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|host\.docker\.internal)$/.test(host)) return true;
+  if (/^[a-z0-9_-]+$/.test(host)) {
+    const pw = m[0].match(/:\/\/[^:\s/@]+:([^@\s]+)@/)?.[1] || '';
+    return !(pw.length >= 16 && entropy(pw) >= 3.5);
+  }
+  return false;
 }
 
 // List files to scan: in a git repo, respect .gitignore while still scanning
@@ -71,14 +77,15 @@ export function checkRepo(ctx, root) {
   const locations = [];
   for (const file of files) {
     const rel = relative(root, file);
-    if (/(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|.*\.min\.js|.*\.map)$/.test(rel)) continue;
+    if (/(^|[\\/])(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|.*\.min\.js|.*\.map)$/.test(rel)) continue;
     const text = readText(file);
     if (!text) continue;
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       for (const p of SECRET_PATTERNS) {
         const m = lines[i].match(p.re);
-        if (m && !/example|placeholder|your[_-]?key|xxxx|<.*>|dummy|changeme/i.test(lines[i])
+        // `${DB_PASSWORD}`, `$TOKEN`, `%TOKEN%`, `{{ token }}` are references, not secrets.
+        if (m && !INTERPOLATED.test(m[0]) && !/example|placeholder|your[_-]?key|xxxx|<.*>|dummy|changeme/i.test(lines[i])
           && !(/URL/.test(p.label) && isLocalDevUrl(lines[i], m))) {
           findings.push(`${rel}:${i + 1} ${p.label} (${maskMatch(m[0], p.label)})`);
           locations.push({ file: rel, line: i + 1 });
@@ -137,7 +144,7 @@ export function checkRepo(ctx, root) {
   const envFiles = [];
   for (const file of files) {
     const rel = relative(root, file);
-    if (/(^|\/)\.env(\.(local|production|prod|development|dev|staging))?$/.test(rel)) envFiles.push(rel);
+    if (/(^|[\\/])\.env(\.(local|production|prod|development|dev|staging))?$/.test(rel)) envFiles.push(rel);
   }
   ctx.results.add('MCP-R05', envFiles.length ? 'fail' : 'pass', envFiles.length ? `${envFiles.length} .env file(s) in the repository.` : 'No .env files committed.', { details: envFiles });
 }

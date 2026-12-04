@@ -23,7 +23,7 @@ export const SIGNATURES = [
 ];
 
 const SENSITIVE_NAME = /(key|token|secret|passw(or)?d|pwd|auth|credential|bearer|cookie|session|private)/i;
-const INTERPOLATED = /\$\{[^}]+\}|\$env:|\$[A-Z_][A-Z0-9_]*\b|%[A-Z_][A-Z0-9_]*%|\{\{[^}]+\}\}/;
+export const INTERPOLATED = /\$\{[^}]+\}|\$env:|\$[A-Z_][A-Z0-9_]*\b|%[A-Z_][A-Z0-9_]*%|\{\{[^}]+\}\}/;
 const PLACEHOLDER = /^(<.*>|your[_ -]?.*|x{4,}|\*{3,}|changeme|replace[_ -]?me|todo|example.*|placeholder|dummy|test|none|null|true|false)$/i;
 // A file path (e.g. GMAIL_CREDENTIALS_PATH=~/.gmail-mcp/keys.json) says where a
 // secret lives; it is not the secret. Matches absolute, home, relative, Windows
