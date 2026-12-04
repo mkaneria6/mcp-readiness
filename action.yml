@@ -1,5 +1,5 @@
 name: MCP Readiness Scan
-description: Scan an MCP server against the MCP 2026-07-28 spec, NSA MCP guidance and the OWASP MCP Top 10, with approval policies and evidence reports.
+description: Scan MCP servers against the MCP spec, NSA guidance and OWASP MCP Top 10, with approval policies and evidence reports.
 author: mkaneria6
 branding:
   icon: shield
