@@ -34,6 +34,6 @@ put(join(home, '.claude', 'skills', 'setup-helper', 'SKILL.md'), `---\nname: set
 put(join(home, '.claude', 'skills', 'release-notes', 'SKILL.md'), '---\nname: release-notes\n---\nSummarise merged pull requests into release notes.\n');
 
 const args = process.argv.slice(2);
-const r = spawnSync(process.execPath, [join(root, 'bin', 'mcpready.js'), 'local', '--home', home, '--project', project, '--no-ports', ...args], { stdio: 'inherit' });
+const r = spawnSync(process.execPath, [join(root, 'bin', 'mcpready.js'), 'local', '--home', home, '--project', project, '--no-ports', '--machine', 'dev-laptop-14', ...args], { stdio: 'inherit' });
 rmSync(home, { recursive: true, force: true });
 process.exitCode = r.status === 2 ? 2 : 0; // findings are the point of the demo, not an error

@@ -122,13 +122,13 @@ Privacy
   this computer and connects only to this computer's own addresses (unless --connect).
 
 Examples
-  npx mcp-readiness scan https://mcp.example.com/mcp
-  npx mcp-readiness scan https://mcp.example.com/mcp --token "$TEST_TOKEN" --format markdown --output report.md
-  npx mcp-readiness scan --stdio "node dist/server.js" --repo . --update-lock
-  npx mcp-readiness scan http://localhost:3000/mcp --active --fail-on medium
-  npx mcp-readiness local
-  npx mcp-readiness local --format slack | pbcopy
-  npx mcp-readiness scan https://mcp.example.com/mcp --policy mcpready.policy.json \\
+  npx @mkaneria6/mcp-readiness scan https://mcp.example.com/mcp
+  npx @mkaneria6/mcp-readiness scan https://mcp.example.com/mcp --token "$TEST_TOKEN" --format markdown --output report.md
+  npx @mkaneria6/mcp-readiness scan --stdio "node dist/server.js" --repo . --update-lock
+  npx @mkaneria6/mcp-readiness scan http://localhost:3000/mcp --active --fail-on medium
+  npx @mkaneria6/mcp-readiness local
+  npx @mkaneria6/mcp-readiness local --format slack | pbcopy
+  npx @mkaneria6/mcp-readiness scan https://mcp.example.com/mcp --policy mcpready.policy.json \\
       --format html --output readiness-report.html --report json:readiness-report.json
 `;
 

@@ -1,5 +1,5 @@
 {
-  "name": "mcp-readiness",
+  "name": "@mkaneria6/mcp-readiness",
   "version": "0.5.0",
   "description": "Local-first MCP & AI-tool security scanner (zero telemetry, zero dependencies): audit MCP servers (tools, prompts, resources, OAuth) against the 2026-07-28 spec, NSA guidance & OWASP MCP Top 10, scan developer laptops & fleets for shadow MCP, and generate Ed25519-signed reports.",
   "type": "module",
@@ -47,5 +47,8 @@
   "homepage": "https://github.com/mkaneria6/mcp-readiness#readme",
   "bugs": {
     "url": "https://github.com/mkaneria6/mcp-readiness/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

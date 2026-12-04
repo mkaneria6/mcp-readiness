@@ -23,13 +23,13 @@ const run = (args) => new Promise((resolve) => {
 const bad = await startBadServer();
 const good = await startGoodServer();
 try {
-  await run(['scan', bad.url, '--active', '--profile', 'enterprise', '--lock', join(out, 'insecure.lock.json'),
+  await run(['scan', bad.url, '--active', '--profile', 'enterprise', '--lock', join('mcpready-demo', 'insecure.lock.json'),
     '--policy', join(root, 'examples', 'mcpready.policy.json'),
     '--prepared-for', 'Acme Corp security review (example)', '--assessor', 'Your name or firm',
     '--format', 'html', '--output', join(out, 'insecure-server.html'),
     '--report', `json:${join(out, 'insecure-server.json')}`]);
   await run(['scan', good.url, '--token', GOOD_TOKEN, '--active', '--foreign-token', FOREIGN_TOKEN, '--profile', 'enterprise',
-    '--lock', join(out, 'good.lock.json'), '--policy', join(root, 'examples', 'mcpready.policy.json'),
+    '--lock', join('mcpready-demo', 'good.lock.json'), '--policy', join(root, 'examples', 'mcpready.policy.json'),
     '--prepared-for', 'Acme Corp security review (example)', '--assessor', 'Your name or firm',
     '--format', 'html', '--output', join(out, 'good-server.html')]);
 } finally {

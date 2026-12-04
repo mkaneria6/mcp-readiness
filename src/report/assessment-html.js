@@ -427,7 +427,7 @@ ${owasp}
   <tr><th scope="row">Digital signature</th><td>${a.signature ? `${esc(describeSignature(a.signature))}. Confirm it with <code>mcpready verify assessment.json --public-key &lt;assessor's key&gt;.pub</code>, using the public key the assessor gave you separately.` : 'Not signed. The fingerprint above still shows whether the file was changed.'}</td></tr>
   ${m.scan.score ? `<tr><th scope="row">Automated score</th><td>${esc(m.scan.score.grade)} (${esc(m.scan.score.value)}/100) before analyst review</td></tr>` : ''}
 </table>
-<p class="sub">The assessment file (assessment.json) contains the full scan and every analyst decision. Anyone can confirm neither was changed with <code>npx mcp-readiness verify assessment.json</code>.</p>
+<p class="sub">The assessment file (assessment.json) contains the full scan and every analyst decision. Anyone can confirm neither was changed with <code>npx @mkaneria6/mcp-readiness verify assessment.json</code>.</p>
 <div class="lbl">Glossary</div>
 <table class="kv">
   <tr><th scope="row">MCP</th><td>Model Context Protocol: the standard way AI assistants connect to outside tools and data.</td></tr>

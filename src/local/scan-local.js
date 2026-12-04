@@ -200,7 +200,7 @@ function checkSecrets(results, files, servers, home, fleetKey) {
   results.add('MCP-C01', plain.length ? 'fail' : 'pass', plain.length ? `${plain.length} secret(s) stored in plain text.` : `No plaintext secrets in ${servers.length} server definition(s).`, { details: plain, locations });
   const projectFiles = files.filter((f) => f.scope === 'project' && f.entries.length);
   if (!projectFiles.length) results.add('MCP-C02', 'skip', 'No project-level MCP configs in this folder.');
-  else results.add('MCP-C02', committed.length ? 'fail' : 'pass', committed.length ? `${committed.length} secret(s) are in a config file tracked by git.` : 'No secrets in git-tracked project configs.', { details: committed });
+  else results.add('MCP-C02', committed.length ? 'fail' : 'pass', committed.length ? `${committed.length} ${committed.length === 1 ? 'secret is' : 'secrets are'} in a config file tracked by git.` : 'No secrets in git-tracked project configs.', { details: committed });
   void home;
   return fingerprints;
 }

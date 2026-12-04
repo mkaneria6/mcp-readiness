@@ -28,16 +28,29 @@
 - **Zero dependencies.** Node.js 22 or newer (any supported LTS release: 22, 24 or 26) and nothing else.
 
 ```bash
-npx mcp-readiness scan https://your-server.example.com/mcp   # a server you build
-npx mcp-readiness local                                      # the AI tools on this computer
+npx @mkaneria6/mcp-readiness scan https://your-server.example.com/mcp   # a server you build
+npx @mkaneria6/mcp-readiness local                                      # the AI tools on this computer
 ```
+
+Or install it once and use the `mcpready` command: `npm install -g @mkaneria6/mcp-readiness`.
+
+## See the reports
+
+Live examples, built from the demo servers and a fake laptop. Open them in your browser; nothing in them is real. The firm and client in the assessment are made up.
+
+| | |
+| --- | --- |
+| [![MCP server scan report](docs/images/scan-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/scan-report.html) | [![AI tools on a workstation](docs/images/workstation-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/workstation-report.html) |
+| **[Server scan report](https://mkaneria6.github.io/mcp-readiness/examples/scan-report.html)**: grade, policy decision, what to fix first, evidence and `curl` steps for each finding. | **[Workstation report](https://mkaneria6.github.io/mcp-readiness/examples/workstation-report.html)**: every AI tool, MCP server, skill and rule file on a laptop, with leaked secrets and hidden instructions flagged. |
+| [![Client assessment report](docs/images/assessment-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/assessment-report.html) | [![Company-wide fleet audit](docs/images/fleet-report.png)](https://mkaneria6.github.io/mcp-readiness/examples/fleet-report.html) |
+| **[Client assessment](https://mkaneria6.github.io/mcp-readiness/examples/assessment-report.html)**: the plain-language report a client receives, with your logo, quick wins and a fix-by date for every finding. | **[Fleet audit](https://mkaneria6.github.io/mcp-readiness/examples/fleet-report.html)**: one view across every laptop: shadow MCP servers, vulnerable packages and secrets copied between machines. |
 
 ## Check the AI tools on your own computer
 
 ```bash
-npx mcp-readiness local
-npx mcp-readiness local --format slack | pbcopy   # paste-ready for your security channel
-npm run demo:local                                 # see a full report on a fake, risky setup
+npx @mkaneria6/mcp-readiness local
+npx @mkaneria6/mcp-readiness local --format slack | pbcopy   # paste-ready for your security channel
+npm run demo:local                                           # see a full report on a fake, risky setup
 ```
 
 `mcpready local` reads the MCP configuration of each AI tool below, lists every server it finds, and checks for:
@@ -92,16 +105,16 @@ The full reports are in [`examples/report-insecure-server.md`](examples/report-i
 
 ```bash
 # Remote server (Streamable HTTP)
-npx mcp-readiness scan https://mcp.example.com/mcp
+npx @mkaneria6/mcp-readiness scan https://mcp.example.com/mcp
 
 # Server behind OAuth: pass a token from a test account
-npx mcp-readiness scan https://mcp.example.com/mcp --token "$MCP_TEST_TOKEN"
+npx @mkaneria6/mcp-readiness scan https://mcp.example.com/mcp --token "$MCP_TEST_TOKEN"
 
 # Local stdio server, plus static checks on its source
-npx mcp-readiness scan --stdio "node dist/server.js" --repo .
+npx @mkaneria6/mcp-readiness scan --stdio "node dist/server.js" --repo .
 
 # Evidence report for a security review (open in a browser, print to PDF)
-npx mcp-readiness scan https://mcp.example.com/mcp --format html --output readiness-report.html \
+npx @mkaneria6/mcp-readiness scan https://mcp.example.com/mcp --format html --output readiness-report.html \
     --report json:readiness-report.json --prepared-for "Acme Corp" --assessor "Your name"
 ```
 
@@ -121,10 +134,7 @@ Or generate sample HTML reports in one step (writes to `mcpready-demo/`):
 npm run demo:report
 ```
 
-Sample outputs checked into this repo:
-- Server Markdown reports: [`examples/report-insecure-server.md`](examples/report-insecure-server.md) · [`examples/report-good-server.md`](examples/report-good-server.md)
-- Client assessment HTML report: [`examples/assessment-report.html`](examples/assessment-report.html)
-- Company-wide fleet audit HTML report: [`examples/fleet-report.html`](examples/fleet-report.html)
+Sample outputs in this repo: Markdown reports for the [insecure](examples/report-insecure-server.md) and [well-built](examples/report-good-server.md) demo servers, and the HTML reports shown [above](#see-the-reports).
 
 ## Checks
 
@@ -323,7 +333,7 @@ Run `mcpready local` on every laptop (from Jamf, Intune, a login script or by ha
 
 ```bash
 # On each machine (the same MCPREADY_FLEET_KEY everywhere; keep it out of the reports' folder)
-MCPREADY_FLEET_KEY="$FLEET_KEY" npx mcp-readiness local --format json --output "$(hostname).json"
+MCPREADY_FLEET_KEY="$FLEET_KEY" npx @mkaneria6/mcp-readiness local --format json --output "$(hostname).json"
 
 # Once, on your machine
 mcpready merge reports/ --approved approved.json --format html --output fleet-report.html --report json:fleet.json
