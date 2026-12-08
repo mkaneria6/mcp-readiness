@@ -38,7 +38,7 @@ async function scanHttp(ctx, meta) {
 
   // 1. Probe without credentials, exactly as a new client would.
   const anon = new HttpMcpClient(url, { headers, timeoutMs });
-  const probe = await anon.connect();
+  let probe = await anon.connect();
   if (!probe.connected && !probe.authRequired) {
     throw new Error(`Could not talk MCP to ${url}: ${probe.error}`);
   }
@@ -50,6 +50,14 @@ async function scanHttp(ctx, meta) {
   if (probe.connected) {
     listing = await anon.listTools();
     toolsSeen = listing.tools;
+    if (listing.authRequired) {
+      // Discovery is open but listing tools needs a token: treat the server as
+      // requiring authorization, judged on the response to tools/list.
+      ctx.notes.push(`The server answers ${anon.mode === 'legacy' ? 'initialize' : 'server/discover'} without credentials but requires authorization for tools/list.`);
+      probe = { connected: false, authRequired: true, response: listing.response };
+      listing = null;
+      toolsSeen = [];
+    }
   }
   await checkAuthorization(ctx, url, probe, toolsSeen);
   await checkSecurityTxt(ctx, url);

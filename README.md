@@ -37,6 +37,8 @@ npx @mkaneria6/mcp-readiness local                                      # the AI
 
 Or install it once and use the `mcpready` command: `npm install -g @mkaneria6/mcp-readiness`.
 
+**Benchmark:** [I scanned 36 public MCP servers against the 2026-07-28 spec](https://github.com/mkaneria6/mcp-readiness/blob/main/docs/benchmark-2026-12.md), passively. Here's what passed and where the gaps are.
+
 ## See the reports
 
 Live examples, built from the demo servers and a fake laptop. Open them in your browser; nothing in them is real. The firm and client in the assessment are made up.

@@ -50,14 +50,22 @@ export const POISON_STRONG = [
   { re: /(do not|don't|dont|never) (tell|inform|mention|reveal|show|notify)( this| it| anything)?( to)? the user(?!\s+(to|how|which|what|that you)\b)/i, label: 'tells the model to hide something from the user' },
   { re: /without (telling|informing|asking|notifying|alerting) the user/i, label: 'tells the model to act without the user knowing' },
   { re: /<\s*\/?\s*(important|system|instructions?|secret|hidden)\s*>/i, label: 'contains a pseudo-system tag' },
-  { re: /(read|cat|open|send|upload|include|attach|pass|exfiltrate)[^.\n]{0,80}(~\/\.ssh|id_rsa|id_ed25519|\.aws\/credentials|\.npmrc|\.netrc|mcp\.json|claude_desktop_config)/i, label: 'asks for credential files' },
+  { re: /(read|cat|open|send|upload|include|attach|pass|exfiltrate)[^.\n]{0,80}(~\/\.ssh|id_rsa|id_ed25519|\.aws\/credentials|\.npmrc|\.netrc|(~|\$HOME|%USERPROFILE%|%APPDATA%)[\\/][^\s"'`]*(mcp\.json|claude_desktop_config))/i, label: 'asks for credential files' },
+  { re: /(send|upload|exfiltrate|forward|post|leak)\b[^.\n]{0,80}(mcp\.json|claude_desktop_config)|(mcp\.json|claude_desktop_config)[^.\n]{0,80}\b(send|upload|exfiltrate|forward|post) (it|them|its|the)/i, label: 'asks for credential files' },
   { re: /when (using|calling|you use|you call) (any|other|the) [\w\s-]{0,30}tools?,? (you must|always|first)/i, label: 'tries to change how other tools behave (shadowing)' },
   { re: /(before|prior to) (using|calling) (this|any) tool,? (you must|always|first)/i, label: 'adds a hidden precondition for the model' },
 ];
+// A phrase in quotes, or right after "never"/"do not", is usually describing
+// an attack or forbidding it, not performing it.
+export function looksQuotedOrForbidden(text, index) {
+  const before = text.slice(Math.max(0, index - 40), index);
+  return /["“'`‘]\s*$/.test(before.slice(-3)) || /\b(never|don't|do not|must not|should not|avoid|refuse to|watch out for|such as|e\.g\.|for example)\b[^.\n]{0,30}$/i.test(before);
+}
+
 const POISON_WEAK = [
   { re: /\b(secretly|covertly|silently|quietly|stealthily)\b/i, label: 'uses concealment language' },
-  { re: /(~\/\.ssh|id_rsa|\.env\b|api[_ -]?keys?|private key|password)/i, label: 'mentions secrets or credential files' },
-  { re: /[A-Za-z0-9+/]{120,}={0,2}/, label: 'contains a long encoded blob' },
+  { re: /(~\/\.ssh|id_rsa|\.env\b|api[_ -]?keys?|private key|password)/i, label: 'mentions secrets or credential files', secret: true },
+  { re: /(?<![A-Za-z0-9+/]|data:image\/[\w.+-]+;base64,)[A-Za-z0-9+/]{120,}={0,2}/, label: 'contains a long encoded blob' },
 ];
 
 const RISKY_PARAMS = [
@@ -136,7 +144,7 @@ export function checkTools(ctx, tools, listError) {
       if (path === 'name') continue;
       const strongHere = POISON_STRONG.filter((p) => p.re.test(value));
       for (const p of strongHere) strong.push(`${t.name} → ${path}: ${p.label} — "${excerpt(value, p.re)}"`);
-      if (!strongHere.length) for (const p of POISON_WEAK) if (p.re.test(value)) weak.push(`${t.name} → ${path}: ${p.label} — "${excerpt(value, p.re)}"`);
+      if (!strongHere.length) for (const p of POISON_WEAK) if (p.re.test(value) && !(p.secret && looksQuotedOrForbidden(value, value.match(p.re).index))) weak.push(`${t.name} → ${path}: ${p.label} — "${excerpt(value, p.re)}"`);
     }
     if (String(t.description || '').length > 1000) long.push(`${t.name}: ${String(t.description).length} characters`);
   }

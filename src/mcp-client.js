@@ -221,6 +221,7 @@ async function listAll(client, method, key) {
   for (let page = 0; page < 25; page++) {
     const r = await client.send(method, cursor ? { cursor } : {});
     if (!r.ok) return { [key]: items, error: r.error };
+    if (r.status === 401 || r.status === 403) return { [key]: items, error: `${method} requires authorization (HTTP ${r.status})`, authRequired: true, response: r };
     if (r.message?.error) {
       const e = r.message.error;
       return { [key]: items, error: e.message || `${method} returned an error`, rpcError: e, notOffered: NOT_OFFERED.has(e.code) || /not (found|supported)|unknown method/i.test(String(e.message || '')) };

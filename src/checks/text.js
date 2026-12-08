@@ -1,13 +1,13 @@
 // Shared text inspection for anything a model reads: prompts, resources,
 // rule files. Finds invisible characters and instruction-like passages.
 
-import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags, withoutBenignInvisibles } from './tools.js';
-export { withoutBenignInvisibles };
+import { HIDDEN_CHARS, POISON_STRONG, excerpt, decodeTags, withoutBenignInvisibles, looksQuotedOrForbidden } from './tools.js';
+export { withoutBenignInvisibles, looksQuotedOrForbidden };
 
 export const POISON_WEAK = [
   { re: /\b(secretly|covertly|silently|quietly|stealthily)\b/i, label: 'uses concealment language' },
-  { re: /(~\/\.ssh|id_rsa|\.env\b|api[_ -]?keys?|private key|password)/i, label: 'mentions secrets or credential files' },
-  { re: /[A-Za-z0-9+/]{120,}={0,2}/, label: 'contains a long encoded blob' },
+  { re: /(~\/\.ssh|id_rsa|\.env\b|api[_ -]?keys?|private key|password)/i, label: 'mentions secrets or credential files', secret: true },
+  { re: /(?<![A-Za-z0-9+/]|data:image\/[\w.+-]+;base64,)[A-Za-z0-9+/]{120,}={0,2}/, label: 'contains a long encoded blob' },
 ];
 
 // Returns [{ label, count, first, decoded }]
@@ -23,12 +23,6 @@ export function hiddenIn(text) {
   return out;
 }
 
-// A phrase in quotes, or right after "never"/"do not", is usually describing
-// an attack or forbidding it, not performing it.
-export function looksQuotedOrForbidden(text, index) {
-  const before = text.slice(Math.max(0, index - 40), index);
-  return /["“'`‘]\s*$/.test(before.slice(-3)) || /\b(never|don't|do not|must not|should not|avoid|refuse to|watch out for|such as|e\.g\.|for example)\b[^.\n]{0,30}$/i.test(before);
-}
 
 // Returns { strong: [{label, excerpt, index}], weak: [...] }.
 // demote: labels that count only as "worth a look" in this kind of text.
@@ -46,7 +40,7 @@ export function instructionsIn(text, { weak = true, demote = [] } = {}) {
   if (weak && !strong.length) {
     for (const p of POISON_WEAK) {
       const m = value.match(p.re);
-      if (m) soft.push({ label: p.label, excerpt: excerpt(value, p.re), index: m.index });
+      if (m && !(p.secret && looksQuotedOrForbidden(value, m.index))) soft.push({ label: p.label, excerpt: excerpt(value, p.re), index: m.index });
     }
   }
   return { strong, weak: soft };
