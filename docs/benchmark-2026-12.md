@@ -74,4 +74,4 @@ A fourth change came from the same review: a sentence that tells the model *not*
 npx @mkaneria6/mcp-readiness scan https://your-server.example.com/mcp
 ```
 
-It's passive by default, needs no account, sends no telemetry and has zero dependencies. Each finding cites the rule it tests and includes a `curl` command to reproduce it. If you run one of the servers above and want your full report, [open an issue](https://github.com/mkaneria6/mcp-readiness/issues/new?title=Benchmark%20report%20request) and I'll arrange to send it to you privately.
+It's passive by default, needs no account, sends no telemetry and has zero dependencies. Each finding cites the rule it tests and includes a `curl` command to reproduce it. If you run one of the servers above and want your full report, [book a 30-minute call](https://calendly.com/mkaneria6/30min) and I'll send it to you privately. This write-up is also on the web, with charts: https://mkaneria6.github.io/mcp-readiness/benchmark.html

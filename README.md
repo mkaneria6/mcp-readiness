@@ -37,7 +37,7 @@ npx @mkaneria6/mcp-readiness local                                      # the AI
 
 Or install it once and use the `mcpready` command: `npm install -g @mkaneria6/mcp-readiness`.
 
-**Benchmark:** [I scanned 36 public MCP servers against the 2026-07-28 spec](https://github.com/mkaneria6/mcp-readiness/blob/main/docs/benchmark-2026-12.md), passively. Here's what passed and where the gaps are.
+**Benchmark:** [I scanned 36 public MCP servers against the 2026-07-28 spec](https://mkaneria6.github.io/mcp-readiness/benchmark.html), passively. Here's what passed and where the gaps are.
 
 ## See the reports
 
@@ -508,7 +508,7 @@ npm run demo:fleet   # sample company-wide fleet audit from eight fake laptops
 
 ## Commercial reviews & enterprise support
 
-The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, get in touch through the [GitHub repository](https://github.com/mkaneria6/mcp-readiness/issues/new?title=Commercial%20review%20enquiry).
+The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, [book a 30-minute call](https://calendly.com/mkaneria6/30min).
 
 ## License
 
