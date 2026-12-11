@@ -1,6 +1,7 @@
 // Where each AI client keeps its MCP configuration, per platform.
 // Sources are listed in the README; every path was checked against the
-// client's own documentation or source in November 2026.
+// client's own documentation or source in November 2026 (Kiro, Qwen Code
+// and Kilo Code in December 2026).
 
 import { join } from 'node:path';
 
@@ -28,6 +29,10 @@ export function clientConfigs({ home, platform = process.platform, appData, proj
     { client: 'Codex', scope: 'user', path: join(home, '.codex', 'config.toml'), format: 'toml', key: 'mcp_servers' },
     { client: 'Cline', scope: 'user', path: join(home, '.cline', 'data', 'settings', 'cline_mcp_settings.json'), format: 'json', key: 'mcpServers' },
     { client: 'Cline', scope: 'user', path: join(vscodeUser('Code'), 'globalStorage', 'saoudrizwan.claude-dev', 'settings', 'cline_mcp_settings.json'), format: 'json', key: 'mcpServers' },
+    { client: 'Kiro', scope: 'user', path: join(home, '.kiro', 'settings', 'mcp.json'), format: 'json', key: 'mcpServers' },
+    { client: 'Qwen Code', scope: 'user', path: join(home, '.qwen', 'settings.json'), format: 'json', key: 'mcpServers' },
+    { client: 'Kilo Code', scope: 'user', path: join(home, '.config', 'kilo', 'kilo.jsonc'), format: 'json', key: 'mcp' },
+    { client: 'Kilo Code', scope: 'user', path: join(home, '.config', 'kilo', 'kilo.json'), format: 'json', key: 'mcp' },
     { client: 'Zed', scope: 'user', path: mac || !win ? join(home, '.config', 'zed', 'settings.json') : join(appData || join(home, 'AppData', 'Roaming'), 'Zed', 'settings.json'), format: 'json', key: 'context_servers' },
   ];
   if (project) {
@@ -39,6 +44,10 @@ export function clientConfigs({ home, platform = process.platform, appData, proj
       { client: 'Gemini CLI', scope: 'project', path: join(project, '.gemini', 'settings.json'), format: 'json', key: 'mcpServers' },
       { client: 'Codex', scope: 'project', path: join(project, '.codex', 'config.toml'), format: 'toml', key: 'mcp_servers' },
       { client: 'Roo Code', scope: 'project', path: join(project, '.roo', 'mcp.json'), format: 'json', key: 'mcpServers' },
+      { client: 'Kiro', scope: 'project', path: join(project, '.kiro', 'settings', 'mcp.json'), format: 'json', key: 'mcpServers' },
+      { client: 'Qwen Code', scope: 'project', path: join(project, '.qwen', 'settings.json'), format: 'json', key: 'mcpServers' },
+      { client: 'Kilo Code', scope: 'project', path: join(project, 'kilo.jsonc'), format: 'json', key: 'mcp' },
+      { client: 'Kilo Code', scope: 'project', path: join(project, '.kilo', 'kilo.jsonc'), format: 'json', key: 'mcp' },
     );
   }
   return list;

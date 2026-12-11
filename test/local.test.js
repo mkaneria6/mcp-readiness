@@ -10,7 +10,8 @@ import { createServer } from 'node:http';
 import { scanLocal } from '../src/local/scan-local.js';
 import { lanAddresses } from '../src/local/ports.js';
 import { parseJsonc, parseTomlSubset } from '../src/local/parse.js';
-import { launchedPackage, advisoriesFor } from '../src/local/packages.js';
+import { launchedPackage, advisoriesFor, inRange, ADVISORY_SNAPSHOT } from '../src/local/packages.js';
+import { clientConfigs, extractServers, normaliseServer } from '../src/local/clients.js';
 import { findSecretsInValue, mask } from '../src/local/secrets.js';
 import { renderSlack } from '../src/report/slack.js';
 import { renderTerminal } from '../src/report/terminal.js';
@@ -250,7 +251,7 @@ test('parsers and helpers', () => {
   assert.equal(launchedPackage('docker', ['run', '-i', '--rm', '-e', 'X', 'ghcr.io/a/b:1.4']).pinned, true);
   assert.equal(launchedPackage('pnpm', ['dlx', 'tool@^1.0.0']).pinned, false);
   assert.equal(advisoriesFor(launchedPackage('npx', ['mcp-remote@0.1.16'])).length, 0);
-  assert.equal(advisoriesFor(launchedPackage('npx', ['@modelcontextprotocol/inspector@0.14.0'])).length, 1);
+  assert.deepEqual(advisoriesFor(launchedPackage('npx', ['@modelcontextprotocol/inspector@0.14.0'])).map((h) => h.adv.id).sort(), ['CVE-2025-49596', 'CVE-2025-58444']);
   assert.equal(findSecretsInValue('${env:TOKEN}', 'TOKEN').length, 0);
   assert.equal(findSecretsInValue('your-api-key-here', 'API_KEY').length, 0);
   // File paths name where a secret lives; they are not secrets.
@@ -336,4 +337,41 @@ test('rule files: hidden text and hostile instructions caught across tools; ordi
   } finally {
     rmSync(h, { recursive: true, force: true });
   }
+});
+
+test('advisory snapshot: GitHub ranges, PyPI names, malware and unpinned launches', () => {
+  const ids = (cmd, args) => advisoriesFor(launchedPackage(cmd, args)).map((h) => `${h.adv.id}${h.certain ? '' : '?'}`);
+  assert.ok(ADVISORY_SNAPSHOT.count > 100, 'snapshot loaded');
+  assert.equal(inRange('1.3.0', '>= 1.2.0, < 1.4.1'), true);
+  assert.equal(inRange('1.4.1', '>= 1.2.0, < 1.4.1'), false);
+  assert.equal(inRange('0.2.21', '= 0.2.21'), true);
+  assert.equal(inRange('2025.7.1', '<= 0.6.2'), false);
+  // A range in the database, pinned: vulnerable before the fix, clean after.
+  assert.ok(ids('npx', ['-y', 'figma-developer-mcp@0.6.2']).includes('CVE-2025-53967'));
+  assert.deepEqual(ids('npx', ['-y', 'figma-developer-mcp@0.6.3']), []);
+  // PyPI names match however they are spelt, and npm and PyPI never mix.
+  assert.ok(ids('uvx', ['mcp_server_git==2025.9.1']).includes('CVE-2025-68144'));
+  assert.ok(!ids('uvx', ['mcp-server-git==2025.9.1']).some((i) => i.startsWith('GHSA-prf3')), 'npm malware does not match the PyPI package');
+  // Malware that covers every version is certain even when unpinned.
+  assert.ok(ids('npx', ['-y', 'mcp-server-git']).includes('GHSA-prf3-6rx4-9h5f'));
+  // An unpinned launch of a package whose old releases had a bug is not flagged.
+  assert.deepEqual(ids('npx', ['-y', '@modelcontextprotocol/server-filesystem', '/tmp']), []);
+  // The hand-written postmark-mcp entry is reported once, not twice.
+  assert.equal(ids('npx', ['postmark-mcp@1.0.16']).length, 1);
+});
+
+test('Kiro, Qwen Code and Kilo Code configs are read', () => {
+  const home = '/home/u';
+  const defs = clientConfigs({ home, platform: 'linux', project: '/p', env: {} });
+  for (const [client, path] of [['Kiro', '/home/u/.kiro/settings/mcp.json'], ['Kiro', '/p/.kiro/settings/mcp.json'], ['Qwen Code', '/home/u/.qwen/settings.json'], ['Kilo Code', '/home/u/.config/kilo/kilo.jsonc'], ['Kilo Code', '/p/.kilo/kilo.jsonc']]) {
+    assert.ok(defs.some((d) => d.client === client && d.path === path), `${client}: ${path}`);
+  }
+  const kilo = defs.find((d) => d.client === 'Kilo Code');
+  const doc = parseJsonc('{ // Kilo\n "mcp": { "gh": { "type": "local", "command": ["npx", "-y", "@modelcontextprotocol/server-github"], "environment": { "GITHUB_TOKEN": "x" }, "enabled": false } } }');
+  const [entry] = extractServers(kilo, doc);
+  const s = normaliseServer(entry.server);
+  assert.equal(s.command, 'npx');
+  assert.deepEqual(s.args, ['-y', '@modelcontextprotocol/server-github']);
+  assert.equal(s.env.GITHUB_TOKEN, 'x');
+  assert.equal(s.disabled, true);
 });

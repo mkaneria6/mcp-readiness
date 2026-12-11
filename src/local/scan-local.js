@@ -16,7 +16,7 @@ import { checkTools } from '../checks/tools.js';
 import { clientConfigs, extractServers, normaliseServer } from './clients.js';
 import { parseJsonc, parseTomlSubset } from './parse.js';
 import { findSecretsInServer, secretFixHint, redactText, mask } from './secrets.js';
-import { launchedPackage, advisoriesFor } from './packages.js';
+import { launchedPackage, advisoriesFor, ADVISORY_SNAPSHOT } from './packages.js';
 import { probeListeners } from './ports.js';
 import { skillRoots, scanSkills } from './skills.js';
 import { ruleFiles, scanRuleFiles } from './rules.js';
@@ -258,7 +258,7 @@ function checkPackages(results, servers) {
     results.add('MCP-C06', 'skip', 'No servers launched through a package runner.');
     return;
   }
-  results.add('MCP-C05', vulns.length ? 'fail' : 'pass', vulns.length ? `${vulns.length} known-vulnerable or malicious package launch(es).` : `${launched} launched package(s) match no known advisory.`, { details: vulns });
+  results.add('MCP-C05', vulns.length ? 'fail' : 'pass', vulns.length ? `${vulns.length} known-vulnerable or malicious package launch(es).` : `${launched} launched package(s) match none of the ${ADVISORY_SNAPSHOT.count} known MCP package advisories.`, { details: vulns, evidence: [`Advisories: ${ADVISORY_SNAPSHOT.source} snapshot of ${ADVISORY_SNAPSHOT.generated} (${ADVISORY_SNAPSHOT.count} entries), checked offline`] });
   results.add('MCP-C06', unpinned.length ? 'warn' : 'pass', unpinned.length ? `${unpinned.length} of ${launched} launched package(s) are not pinned to a version.` : 'Every launched package is pinned.', { details: unpinned });
 }
 

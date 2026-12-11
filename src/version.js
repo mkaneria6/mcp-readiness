@@ -1,4 +1,4 @@
-export const VERSION = '0.5.3';
+export const VERSION = '0.5.4';
 export const TOOL_NAME = 'mcpready';
 export const MODERN_PROTOCOL = '2026-07-28';
 export const LEGACY_PROTOCOL = '2025-11-25';

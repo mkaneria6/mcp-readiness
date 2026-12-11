@@ -62,7 +62,7 @@ npm run demo:local                                           # see a full report
 
 - **Plaintext secrets** in `env`, headers, arguments and URLs (17 token formats plus a randomness check). Every secret is masked in the output (`ghp_••••8kL1`), and each finding shows the exact variable syntax your tool supports instead.
 - **Secrets committed to git** in project configs such as `.mcp.json` and `.cursor/mcp.json`.
-- **Known-vulnerable or malicious packages**, for example `mcp-remote` before 0.1.16 (CVE-2025-6514), MCP Inspector before 0.14.1 (CVE-2025-49596) and the malicious `postmark-mcp`.
+- **Known-vulnerable or malicious packages**: an offline snapshot of every GitHub Advisory Database entry for an MCP package on npm or PyPI (851 advisories for 402 packages, including 508 malware reports). For example `mcp-remote` before 0.1.16 (CVE-2025-6514), the official filesystem and git servers' path-traversal bugs, and malicious look-alikes such as `postmark-mcp` and the npm `mcp-server-git`. Maintainers refresh it with `node scripts/update-advisories.mjs`.
 - **Unpinned packages** (`npx -y pkg`, `@latest`, `uvx pkg`, untagged Docker images) that change silently on update.
 - **Plain-HTTP and cloud-metadata URLs**, **config files other accounts can read**, and **auto-approved tool calls** (`trust: true`, `autoApprove`, `alwaysAllow`).
 - **MCP servers listening on this computer** that other devices on your network can reach without logging in.
@@ -79,6 +79,9 @@ npm run demo:local                                           # see a full report
 | GitHub Copilot CLI | `~/.copilot/mcp-config.json`, `.github/mcp.json` |
 | Gemini CLI | `~/.gemini/settings.json`, `.gemini/settings.json` |
 | Codex | `~/.codex/config.toml`, `.codex/config.toml` |
+| Kiro | `~/.kiro/settings/mcp.json`, `.kiro/settings/mcp.json` |
+| Qwen Code | `~/.qwen/settings.json`, `.qwen/settings.json` |
+| Kilo Code | `~/.config/kilo/kilo.jsonc`, `kilo.jsonc`, `.kilo/kilo.jsonc` |
 | Cline, Roo Code, Antigravity, Zed | their MCP settings files |
 
 **Privacy:** by default `mcpready local` sends nothing off this computer: it reads config files and probes only this computer's own network addresses. `--connect` starts each configured stdio server and contacts each remote one to inspect its tools, prompts and resources. That runs the commands in your configs, so only use it on configs you trust.
@@ -508,7 +511,7 @@ npm run demo:fleet   # sample company-wide fleet audit from eight fake laptops
 
 ## Commercial reviews & enterprise support
 
-The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, [book a 30-minute call](https://calendly.com/mkaneria6/30min).
+The `mcpready` CLI and GitHub Action are open source (Apache-2.0). If your team needs a signed MCP server security review for enterprise procurement, a company-wide Shadow MCP workstation audit, or custom policy integration, [book a 30-minute call](https://calendly.com/mkaneria6/30min). The two fixed-scope services are described on the [services page](https://mkaneria6.github.io/mcp-readiness/services.html).
 
 ## License
 

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP security reviews and shadow MCP audits · mcpready</title>
+<meta name="description" content="Two fixed-scope services from the author of mcpready: a signed MCP server readiness review for enterprise procurement, and a company-wide shadow MCP audit of your developers' AI tools.">
+<meta property="og:title" content="MCP security reviews and shadow MCP audits">
+<meta property="og:description" content="A signed MCP server review in 5 business days, or a company-wide shadow MCP audit in 2 weeks. From the author of mcpready.">
+<meta property="og:image" content="https://mkaneria6.github.io/mcp-readiness/docs/images/social-preview.png">
+<meta property="og:url" content="https://mkaneria6.github.io/mcp-readiness/services.html">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--ink:#17202a;--muted:#5d6b78;--line:#dde3e9;--soft:#f5f7f9;--acc:#6941c6;--acc-bg:#f4f1fe}
+*{box-sizing:border-box}
+body{margin:0;font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+a{color:var(--acc)}
+code{font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:4px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;justify-content:space-between;height:60px;max-width:1080px;margin:0 auto;padding:0 24px}
+nav .brand{font-weight:700;font-size:18px;color:var(--ink);text-decoration:none}
+nav .links a{margin-left:20px;color:var(--muted);text-decoration:none;font-size:15px}
+nav .links a:hover{color:var(--ink)}
+h1{font-size:40px;line-height:1.15;margin:56px 0 14px;max-width:780px}
+.lead{font-size:19px;color:var(--muted);max-width:740px;margin:0 0 28px}
+h2{font-size:26px;margin:52px 0 12px}
+.offers{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:8px}
+.offer{border:1px solid var(--line);border-radius:12px;padding:26px 26px 24px;display:flex;flex-direction:column}
+.offer .tag{display:inline-block;background:var(--acc-bg);color:var(--acc);font-weight:600;font-size:13px;border-radius:999px;padding:3px 12px;align-self:flex-start}
+.offer h3{font-size:22px;margin:12px 0 6px}
+.offer .for{color:var(--muted);margin:0 0 14px;font-size:16px}
+.offer ul{padding-left:20px;margin:6px 0 16px}
+.offer li{margin:6px 0;font-size:16px}
+.offer .meta{display:flex;gap:28px;border-top:1px solid var(--line);padding-top:14px;margin-top:auto;font-size:15px}
+.offer .meta b{display:block;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.offer .btn{margin-top:18px;align-self:flex-start}
+.btn{display:inline-block;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--ink);background:#fff}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{border:1px solid var(--line);border-radius:10px;padding:18px;counter-increment:s}
+.steps li::before{content:counter(s);display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;font-size:14px;align-items:center;justify-content:center;margin-bottom:8px}
+.steps b{display:block;margin-bottom:4px}
+.steps span{color:var(--muted);font-size:15px}
+.faq dt{font-weight:600;margin-top:18px}
+.faq dd{margin:4px 0 0;color:var(--muted)}
+.cta{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:26px;margin:52px 0 0;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.cta h3{margin:0 0 4px;font-size:21px}
+.cta p{margin:0;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px;margin-top:56px}
+@media (max-width:760px){.offers,.steps{grid-template-columns:1fr}h1{font-size:30px}nav .links a{margin-left:12px}}
+</style>
+</head>
+<body>
+<header><nav>
+  <a class="brand" href="./">mcpready</a>
+  <div class="links">
+    <a href="benchmark.html">Benchmark</a>
+    <a href="https://github.com/mkaneria6/mcp-readiness">GitHub</a>
+    <a href="https://www.npmjs.com/package/@mkaneria6/mcp-readiness">npm</a>
+  </div>
+</nav></header>
+
+<main class="wrap">
+<h1>MCP security reviews, done by the author of mcpready</h1>
+<p class="lead">mcpready is free and open source, and you can run it yourself. When you need a person to stand behind the result, there are two fixed-scope services: a signed review for an MCP server you sell, or an audit of the MCP servers your developers already use.</p>
+
+<div class="offers">
+  <section class="offer">
+    <span class="tag">For teams selling an MCP server</span>
+    <h3>Signed MCP Server Readiness Review</h3>
+    <p class="for">Your enterprise customer's security team wants evidence that your MCP server is safe to connect to. This gives them a report they can check.</p>
+    <ul>
+      <li>Full scan of your server against the MCP 2026-07-28 spec, the NSA's MCP security guidance and the OWASP MCP Top 10, including active tests on a test account you provide</li>
+      <li>A person reviews every flagged finding: confirmed, ruled out or accepted, with the reasoning written down</li>
+      <li>A plain-language assessment report for your customer, with a fix-first list and a fix-by date for every finding</li>
+      <li>Signed with Ed25519, with a fingerprint anyone can check using <code>mcpready verify</code></li>
+      <li>An approval policy and GitHub Action setup, so every later change is checked in CI</li>
+    </ul>
+    <div class="meta"><div><b>Turnaround</b>5 business days from access</div><div><b>Price</b>Fixed quote after a short call</div></div>
+    <a class="btn primary" href="https://calendly.com/mkaneria6/30min">Book a 30-minute call</a>
+  </section>
+
+  <section class="offer">
+    <span class="tag">For security and IT teams</span>
+    <h3>Company-wide Shadow MCP Audit</h3>
+    <p class="for">Developers have connected Claude Code, Cursor, Copilot and others to dozens of MCP servers. Find out which ones, and which are a problem.</p>
+    <ul>
+      <li>A collection script your IT team runs on each laptop. Secrets are masked before anything leaves the machine</li>
+      <li>One fleet report: every MCP server in use and on how many machines, unapproved (shadow) servers, known-vulnerable and malicious packages, and secrets copied between machines</li>
+      <li>Agent skills and AI rule files checked for hidden instructions</li>
+      <li>A starter approved-servers list and policy, so the next audit runs on its own</li>
+      <li>A findings call with your team to agree what to fix first</li>
+    </ul>
+    <div class="meta"><div><b>Turnaround</b>2 weeks from receiving the machine reports</div><div><b>Price</b>Fixed quote after a short call</div></div>
+    <a class="btn primary" href="https://calendly.com/mkaneria6/30min">Book a 30-minute call</a>
+  </section>
+</div>
+
+<h2>How it works</h2>
+<ol class="steps">
+  <li><b>A 30-minute call</b><span>We agree the scope: which server, or how many machines. You get a fixed quote.</span></li>
+  <li><b>Access</b><span>For a review: the server URL and a test account. For an audit: your IT team runs the collection script.</span></li>
+  <li><b>Delivery</b><span>A signed report, the raw machine-readable results, and a call to walk through them.</span></li>
+</ol>
+
+<h2>Questions</h2>
+<dl class="faq">
+  <dt>Can't we just run mcpready ourselves?</dt>
+  <dd>Yes, and you should. It's free, and the <a href="./">quick start</a> takes a minute. The services add a person who reviews every finding, a signed report your customers or auditors can check, and setup so the checks keep running.</dd>
+  <dt>Do you see our secrets?</dt>
+  <dd>No. <code>mcpready local</code> masks every secret it finds (for example <code>ghp_••••8kL1</code>) before writing a report, and nothing is sent anywhere unless you send it.</dd>
+  <dt>Will the review attack our production server?</dt>
+  <dd>Active tests run only with your written permission, against a test account you provide. Passive checks read only what any MCP client reads when it connects.</dd>
+  <dt>What does a report look like?</dt>
+  <dd>See the live examples: a <a href="examples/assessment-report.html">client assessment</a> and a <a href="examples/fleet-report.html">fleet audit</a>. Nothing in them is real.</dd>
+</dl>
+
+<div class="cta">
+  <div><h3>Not sure which one you need?</h3><p>Book a call and describe your situation. If mcpready on its own is enough, I'll tell you.</p></div>
+  <a class="btn primary" href="https://calendly.com/mkaneria6/30min">Book a 30-minute call</a>
+</div>
+</main>
+
+<footer><div class="wrap">
+  mcpready is open source under Apache-2.0 ·
+  <a href="./">Home</a> ·
+  <a href="benchmark.html">Benchmark</a> ·
+  <a href="https://github.com/mkaneria6/mcp-readiness">Source</a>
+</div></footer>
+</body>
+</html>

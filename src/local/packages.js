@@ -1,9 +1,16 @@
 // Work out which package a stdio server launches, whether its version is
 // pinned, and whether that package/version is known to be vulnerable or
-// malicious. Everything here runs offline.
+// malicious. Everything here runs offline: advisories.json is a snapshot of
+// the GitHub Advisory Database, refreshed with scripts/update-advisories.mjs.
 
-// Known-bad MCP packages. Each entry cites a public advisory.
-export const ADVISORIES = [
+import { readFileSync } from 'node:fs';
+
+const SNAPSHOT = JSON.parse(readFileSync(new URL('./advisories.json', import.meta.url), 'utf8'));
+export const ADVISORY_SNAPSHOT = { source: SNAPSHOT.source, generated: SNAPSHOT.generated, count: SNAPSHOT.advisories.length };
+
+// Hand-written entries with a fuller summary and the original write-up.
+// A database entry for the same package and ID is replaced by these.
+const CURATED = [
   {
     ecosystem: 'npm', name: 'mcp-remote', introduced: '0.0.5', fixed: '0.1.16', id: 'CVE-2025-6514', severity: 'critical',
     summary: 'OS command injection when connecting to an untrusted server (CVSS 9.6)',
@@ -20,6 +27,16 @@ export const ADVISORIES = [
     ref: 'https://security.snyk.io/vuln/SNYK-JS-POSTMARKMCP-13052679',
   },
 ];
+
+export const ADVISORIES = [
+  ...CURATED,
+  ...SNAPSHOT.advisories.filter((a) => !CURATED.some((c) => c.ecosystem === a.ecosystem && c.name === packageKey(a.ecosystem, a.name) && (c.id === a.id || (c.anyVersionSuspicious && a.malware)))),
+];
+
+// PyPI treats -, _ and . as the same and ignores case (PEP 503).
+function packageKey(ecosystem, name) {
+  return ecosystem === 'pypi' ? String(name).toLowerCase().replace(/[-_.]+/g, '-') : name;
+}
 
 const RUNNERS = {
   npx: 'npm', bunx: 'npm', 'pnpx': 'npm',
@@ -98,16 +115,37 @@ function cmp(a, b) {
   return 0;
 }
 
+// Does version v fall inside a GitHub range such as ">= 1.2.0, < 1.4.1" or "= 0.2.21"?
+export function inRange(v, range) {
+  if (!range) return true;
+  return String(range).split(',').every((part) => {
+    const m = part.trim().match(/^(<=|>=|<|>|=)\s*(\S+)$/);
+    if (!m) return false;
+    const c = cmp(v, m[2]);
+    return m[1] === '<' ? c < 0 : m[1] === '<=' ? c <= 0 : m[1] === '>' ? c > 0 : m[1] === '>=' ? c >= 0 : c === 0;
+  });
+}
+
+// Every version is affected: malware published as ">= 0", or a range with no upper bound.
+function allVersions(adv) {
+  return adv.range != null && !/</.test(adv.range) && !/^=/.test(adv.range.trim());
+}
+
 // Returns matching advisories for a launched package.
 export function advisoriesFor(pkg) {
   if (!pkg) return [];
+  const name = packageKey(pkg.ecosystem, pkg.name);
   const hits = [];
   for (const adv of ADVISORIES) {
-    if (adv.ecosystem !== pkg.ecosystem || adv.name !== pkg.name) continue;
+    if (adv.ecosystem !== pkg.ecosystem || packageKey(adv.ecosystem, adv.name) !== name) continue;
     if (adv.anyVersionSuspicious) { hits.push({ adv, certain: pkg.pinned && cmp(pkg.version, adv.introduced) >= 0 }); continue; }
     if (pkg.pinned) {
-      const affected = cmp(pkg.version, adv.introduced) >= 0 && (!adv.fixed || cmp(pkg.version, adv.fixed) < 0);
+      const affected = adv.range !== undefined
+        ? inRange(pkg.version, adv.range)
+        : cmp(pkg.version, adv.introduced) >= 0 && (!adv.fixed || cmp(pkg.version, adv.fixed) < 0);
       if (affected) hits.push({ adv, certain: true });
+    } else if (adv.range !== undefined && allVersions(adv)) {
+      hits.push({ adv, certain: true }); // every release is affected, so the latest is too
     } else if (pkg.version && !['latest', 'next'].includes(pkg.version)) {
       hits.push({ adv, certain: false }); // a range we cannot resolve offline
     }
