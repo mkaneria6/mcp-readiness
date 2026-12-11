@@ -363,7 +363,8 @@ test('advisory snapshot: GitHub ranges, PyPI names, malware and unpinned launche
 test('Kiro, Qwen Code and Kilo Code configs are read', () => {
   const home = '/home/u';
   const defs = clientConfigs({ home, platform: 'linux', project: '/p', env: {} });
-  for (const [client, path] of [['Kiro', '/home/u/.kiro/settings/mcp.json'], ['Kiro', '/p/.kiro/settings/mcp.json'], ['Qwen Code', '/home/u/.qwen/settings.json'], ['Kilo Code', '/home/u/.config/kilo/kilo.jsonc'], ['Kilo Code', '/p/.kilo/kilo.jsonc']]) {
+  // Built with join() so the expected paths use this platform's separator, as the code does.
+  for (const [client, path] of [['Kiro', join(home, '.kiro', 'settings', 'mcp.json')], ['Kiro', join('/p', '.kiro', 'settings', 'mcp.json')], ['Qwen Code', join(home, '.qwen', 'settings.json')], ['Kilo Code', join(home, '.config', 'kilo', 'kilo.jsonc')], ['Kilo Code', join('/p', '.kilo', 'kilo.jsonc')]]) {
     assert.ok(defs.some((d) => d.client === client && d.path === path), `${client}: ${path}`);
   }
   const kilo = defs.find((d) => d.client === 'Kilo Code');
